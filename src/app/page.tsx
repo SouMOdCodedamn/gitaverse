@@ -10,6 +10,10 @@ export default function Home() {
         <p className="muted">
           {book.stats.chapters} chapters · {book.stats.verses} verses · {book.source.edition}
         </p>
+        <div className="hero-actions">
+          <Link href="/cosmos/" className="primary-link">Explore the cosmos</Link>
+          <Link href="/ask/" className="secondary-link">Ask a question</Link>
+        </div>
       </section>
 
       <section>
@@ -17,9 +21,7 @@ export default function Home() {
         <ul className="front-list">
           {book.frontMatter.map((f) => (
             <li key={f.id}>
-              <a href={f.url} rel="noopener">
-                {f.title}
-              </a>
+              <Link href={`/front/${f.id}/`}>{f.title}</Link>
             </li>
           ))}
         </ul>

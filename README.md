@@ -8,12 +8,26 @@ Text: original 1972 edition from [vedabase.cc](https://vedabase.cc/en/api/), use
 
 | Phase | What | State |
 | --- | --- | --- |
-| 1 | Content pipeline: fetch every verse, check it, build the app's data files, plus a simple reader to review it | Done |
-| 2 | Knowledge graph: concepts, Arjuna's questions, the three sixes, the five truths, cross-references | Next |
-| 3 | 3D cosmos view, search | |
-| 4 | "Ask" with verse citations | |
-| 5 | Installable app (PWA), then Android | |
+| 1 | Content pipeline: fetch every verse, check it, build the app's data files, plus a reader | Done |
+| 2 | Knowledge graph: teachings, Arjuna's questions, the three sixes, the five truths, life situations, cross-references | Done, **needs devotee review** |
+| 3 | 3D cosmos view, search | Done |
+| 4 | "Ask" with verse citations (free from the graph; optional AI with the reader's own key) | Done |
+| 5 | Installable app (PWA, offline), Android packaging guide in [docs/ANDROID.md](docs/ANDROID.md) | Done |
 | 6 | User accounts, more languages, audio | Later |
+
+## What the app does
+
+- **Read** (`/`): chapters, verses with Sanskrit, transliteration and translation; word-for-word and the full purport load on request; save verses on the device.
+- **Cosmos** (`/cosmos/`): the whole Gītā in 3D. Three orbits of chapters (karma-yoga 1–6 above, bhakti-yoga 7–12 in the middle, jñāna-yoga 13–18 below) around Śrī Kṛṣṇa at the centre, with the five truths of the Introduction (īśvara, jīva, prakṛti, kāla, karma) circling Him. Teachings, life situations and Arjuna's questions are drawn in by the verses that teach them. Tap any point to see its connections; links like `/cosmos/?focus=2.47` open on a point.
+- **Ask** (`/ask/`): write a question; the answer is the verses that speak to it, found through the curated graph and word search, each with Śrīla Prabhupāda's translation and the reason it was chosen. Crisis words show a helpline first. Optional: paste a free Gemini, Groq or OpenRouter key to get a short AI-written answer; it may cite only the verses found, or it is hidden.
+- **Search** (`/search/`): instant search of every translation and transliteration.
+- **Offline**: after one visit the app shell, all verses and the cosmos work without a connection.
+
+## The knowledge graph
+
+`scripts/ontology.mjs` holds the curated layer: 29 teachings, 5 truths, 15 life situations, speakers and the verses at the heart of the book (10.8–11, 18.65–66). Each item lists *anchor* verses (strong "teaches" / "helps with" links) and words for automatic matching ("mentions", only when both an English term in the translation and a Sanskrit word in the synonyms match). Arjuna's 19 questions and Kṛṣṇa's replies come from the speaker headings (*uvāca*). `scripts/build-graph.mjs` checks every anchor exists, no point is isolated and every idea has at least 3 verses, then precomputes the 3D positions.
+
+**Review needed:** every anchor verse and word list in `scripts/ontology.mjs` was chosen editorially and should be checked by devotees before any public launch. Edit the file and run `npm run graph`.
 
 ## How the content works
 
@@ -35,7 +49,7 @@ vedabase.cc API ──► scripts/fetch-vedabase.mjs ──► content/raw/bg/en
 
 ```bash
 npm install
-npm run content:build   # uses the committed raw files
+npm run content:build   # uses the committed raw files; builds the content and the graph
 npm run dev             # http://localhost:3000
 ```
 

@@ -1,12 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import "./globals.css";
+import { ServiceWorker } from "@/components/ServiceWorker";
 
 export const metadata: Metadata = {
   title: { default: "GītāVerse · Bhagavad-gītā As It Is", template: "%s · GītāVerse" },
-  icons: { icon: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/favicon.svg` },
+  icons: {
+    icon: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/favicon.svg`,
+    apple: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/apple-touch-icon.png`,
+  },
+  manifest: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/manifest.webmanifest`,
+  appleWebApp: { capable: true, title: "GītāVerse", statusBarStyle: "black-translucent" },
   description: "Read Bhagavad-gītā As It Is by His Divine Grace A.C. Bhaktivedanta Swami Prabhupāda, verse by verse. Demo.",
 };
+
+export const viewport = { themeColor: "#8a4b12" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -17,8 +25,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             GītāVerse
           </Link>
           <span className="demo-tag">demo</span>
+          <nav className="site-nav" aria-label="Main">
+            <Link href="/">Read</Link>
+            <Link href="/cosmos/">Cosmos</Link>
+            <Link href="/ask/">Ask</Link>
+            <Link href="/search/">Search</Link>
+            <Link href="/bookmarks/">Saved</Link>
+          </nav>
         </header>
         <main>{children}</main>
+        <ServiceWorker />
         <footer className="site-footer">
           <p>
             Bhagavad-gītā As It Is by His Divine Grace A.C. Bhaktivedanta Swami Prabhupāda, original 1972 edition. Text from{" "}
