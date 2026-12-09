@@ -1,0 +1,61 @@
+"use client";
+// Word-for-word and purport are loaded only when the reader asks for them,
+// so the first view of a verse stays light: verse + translation.
+import { useState } from "react";
+import { Markdown } from "./Markdown";
+import { dataUrl } from "@/lib/paths";
+
+type Details = { id: string; synonyms: string | null; purport: string | null; url: string };
+
+export function VerseDetails({ id, hasPurport }: { id: string; hasPurport: boolean }) {
+  const [details, setDetails] = useState<Details | null>(null);
+  const [open, setOpen] = useState<{ synonyms: boolean; purport: boolean }>({ synonyms: false, purport: false });
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function toggle(part: "synonyms" | "purport") {
+    if (!details && !loading) {
+      setLoading(true);
+      try {
+        const res = await fetch(dataUrl(`bg/verse/${id}.json`));
+        if (!res.ok) throw new Error(String(res.status));
+        setDetails(await res.json());
+      } catch {
+        setError("Could not load this part. Check your connection and try again.");
+        setLoading(false);
+        return;
+      }
+      setLoading(false);
+    }
+    setOpen((o) => ({ ...o, [part]: !o[part] }));
+  }
+
+  return (
+    <div className="details">
+      <div className="details-buttons">
+        <button type="button" onClick={() => toggle("synonyms")} aria-expanded={open.synonyms}>
+          {open.synonyms ? "Hide" : "Show"} word-for-word
+        </button>
+        {hasPurport && (
+          <button type="button" onClick={() => toggle("purport")} aria-expanded={open.purport}>
+            {open.purport ? "Hide" : "Show"} full purport
+          </button>
+        )}
+      </div>
+      {loading && <p className="muted">Loading…</p>}
+      {error && <p className="error">{error}</p>}
+      {details && open.synonyms && (
+        <section className="synonyms">
+          <h2>Word for word</h2>
+          <Markdown text={details.synonyms} />
+        </section>
+      )}
+      {details && open.purport && (
+        <section className="purport">
+          <h2>Purport</h2>
+          <Markdown text={details.purport} />
+        </section>
+      )}
+    </div>
+  );
+}

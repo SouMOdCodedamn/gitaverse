@@ -1,0 +1,231 @@
+// Turns the raw vedabase.cc responses in content/raw/ into the files the app loads,
+// and refuses to write anything if the content fails a check.
+//
+//   public/data/bg/index.json          chapters + every verse: Sanskrit, transliteration, translation
+//   public/data/bg/verse/<id>.json     word-for-word synonyms + purport, loaded only when opened
+//   public/data/bg/front/<id>.json     Dedication, Foreword, Preface, Introduction
+//   public/data/bg/links.json          graph seed: next-verse and Prabhupāda's own cross-references
+//
+// The text is copied exactly as the API returned it (only whitespace around blockquote markers
+// is left to the renderer), as vedabase.cc's terms ask.
+//
+// Usage: node scripts/build-content.mjs [--lang en]
+
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const BOOK = "bg";
+const args = process.argv.slice(2);
+const lang = args.includes("--lang") ? args[args.indexOf("--lang") + 1] : "en";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const rawDir = join(root, "content", "raw", BOOK, lang);
+const outDir = join(root, "public", "data", BOOK);
+
+const errors = [];
+const fail = (msg) => errors.push(msg);
+
+const readJson = async (p) => JSON.parse(await readFile(p, "utf8"));
+const fileFor = (ref) => join(rawDir, `${ref.replace(`${BOOK}/`, "").replaceAll("/", "_")}.json`);
+
+/** "bg/1/16-18" → { chapter: 1, from: 16, to: 18, id: "1.16-18" } */
+function parseVerseRef(ref) {
+  const m = /^bg\/(\d+)\/(\d+)(?:-(\d+))?$/.exec(ref);
+  if (!m) return null;
+  const chapter = Number(m[1]);
+  const from = Number(m[2]);
+  const to = m[3] ? Number(m[3]) : from;
+  return { chapter, from, to, id: `${chapter}.${m[2]}${m[3] ? `-${m[3]}` : ""}` };
+}
+
+/** Strips the markdown blockquote markers the API uses for verse lines. */
+const verseLines = (text) =>
+  text == null ? null : text.split("\n").map((l) => l.replace(/^>\s?/, "")).join("\n").trim();
+
+/** Translations arrive wrapped in **bold**; the app styles them itself. */
+const plainTranslation = (text) => (text ?? "").trim().replace(/^\*\*([\s\S]*)\*\*$/, "$1").trim();
+
+async function main() {
+  const toc = await readJson(join(rawDir, "toc.json"));
+
+  const frontMatter = [];
+  const chapters = [];
+  const verseEntries = []; // { id, ref, chapter, from, to, raw }
+
+  for (const node of toc.children) {
+    if (!node.children) {
+      const raw = await readJson(fileFor(node.ref)).catch(() => null);
+      if (!raw) fail(`missing raw file for ${node.ref}`);
+      frontMatter.push({ id: node.label, ref: node.ref, title: node.title, raw });
+      continue;
+    }
+    const n = Number(node.ref.split("/")[1]);
+    const title = node.title.replace(/^Chapter \d+:\s*/, "");
+    const chapter = { n, title, verses: [] };
+    for (const v of node.children) {
+      const p = parseVerseRef(v.ref);
+      if (!p) {
+        fail(`unexpected verse ref ${v.ref}`);
+        continue;
+      }
+      if (p.chapter !== n) fail(`${v.ref} listed under chapter ${n}`);
+      const raw = await readJson(fileFor(v.ref)).catch(() => null);
+      if (!raw) {
+        fail(`missing raw file for ${v.ref} (run scripts/fetch-vedabase.mjs)`);
+        continue;
+      }
+      const entry = { ...p, ref: v.ref, raw };
+      verseEntries.push(entry);
+      chapter.verses.push(entry);
+    }
+    chapters.push(chapter);
+  }
+
+  // ── checks ──────────────────────────────────────────────────────────────────
+  if (chapters.length !== 18) fail(`expected 18 chapters, found ${chapters.length}`);
+  chapters.forEach((c, i) => c.n !== i + 1 && fail(`chapter order: position ${i + 1} holds chapter ${c.n}`));
+
+  const counts = {};
+  for (const c of chapters) {
+    let expected = 1;
+    for (const v of c.verses) {
+      if (v.from !== expected) fail(`chapter ${c.n}: expected verse ${expected}, found ${v.id} (gap or overlap)`);
+      if (v.to < v.from) fail(`${v.id}: range runs backwards`);
+      expected = v.to + 1;
+    }
+    counts[c.n] = expected - 1;
+  }
+  const totalVerses = Object.values(counts).reduce((a, b) => a + b, 0);
+
+  for (const v of verseEntries) {
+    const r = v.raw;
+    if (r.ref !== v.ref) fail(`${v.ref}: file holds ${r.ref}`);
+    if (!plainTranslation(r.translation)) fail(`${v.id}: empty translation`);
+    if (!r.devanagari) fail(`${v.id}: no Devanagari`);
+    if (!r.verse_text) fail(`${v.id}: no transliteration`);
+    if (!r.synonyms) fail(`${v.id}: no synonyms`);
+    if (r.format !== "markdown") fail(`${v.id}: unexpected format ${r.format}`);
+  }
+
+  // prev/next must walk the book in the same order as the table of contents
+  const order = [...frontMatter.map((f) => f.ref), ...verseEntries.map((v) => v.ref)];
+  const all = [...frontMatter.map((f) => f.raw), ...verseEntries.map((v) => v.raw)].filter(Boolean);
+  all.forEach((r) => {
+    const i = order.indexOf(r.ref);
+    const next = order[i + 1] ?? null;
+    if ((r.next ?? null) !== next) fail(`${r.ref}: next is ${r.next}, table of contents says ${next}`);
+  });
+
+  // ── cross-references → graph links ──────────────────────────────────────────
+  // A reference may point inside a joined verse (bg/1/17 → 1.16-18) or span verses
+  // (bg/10/12-13 → 10.12-13 … ), so resolve each to every entry it touches.
+  const byChapter = new Map(chapters.map((c) => [c.n, c.verses]));
+  const resolve = (ref) => {
+    const p = parseVerseRef(ref);
+    if (!p) return [];
+    return (byChapter.get(p.chapter) ?? []).filter((v) => v.from <= p.to && v.to >= p.from).map((v) => v.id);
+  };
+
+  const links = [];
+  const seen = new Set();
+  const unresolved = new Map();
+  const addLink = (source, target, type, extra = {}) => {
+    if (source === target) return;
+    const key = `${type}|${source}|${target}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    links.push({ source, target, type, ...extra });
+  };
+
+  for (const v of verseEntries) {
+    for (const ref of v.raw.references ?? []) {
+      if (!ref.ref?.startsWith(`${BOOK}/`)) continue; // references to other books stay on the verse page only
+      const targets = resolve(ref.ref);
+      if (!targets.length) unresolved.set(ref.ref, (unresolved.get(ref.ref) ?? 0) + 1);
+      for (const t of targets) addLink(v.id, t, "refers-to", { field: ref.field });
+    }
+  }
+  for (let i = 0; i + 1 < verseEntries.length; i++) addLink(verseEntries[i].id, verseEntries[i + 1].id, "next-verse");
+
+  if (errors.length) {
+    console.error(`Content check failed with ${errors.length} problem(s). Nothing was written.\n`);
+    for (const e of errors.slice(0, 50)) console.error(`  • ${e}`);
+    process.exit(1);
+  }
+
+  // ── write ───────────────────────────────────────────────────────────────────
+  await rm(outDir, { recursive: true, force: true });
+  await mkdir(join(outDir, "verse"), { recursive: true });
+  await mkdir(join(outDir, "front"), { recursive: true });
+
+  const source = {
+    name: "vedabase.cc",
+    edition: "Bhagavad-gītā As It Is, original 1972 edition",
+    url: "https://vedabase.cc/bg/",
+    terms: "Educational and devotional use. Text is not altered. Each verse links to its page on vedabase.cc.",
+  };
+
+  const index = {
+    book: BOOK,
+    lang,
+    title: toc.title,
+    source,
+    builtAt: new Date().toISOString(),
+    stats: { chapters: chapters.length, entries: verseEntries.length, verses: totalVerses, versesPerChapter: counts },
+    frontMatter: frontMatter.map((f) => ({ id: f.id, title: f.title, url: f.raw.url })),
+    chapters: chapters.map((c) => ({
+      n: c.n,
+      title: c.title,
+      verseCount: counts[c.n],
+      verses: c.verses.map((v) => ({
+        id: v.id,
+        from: v.from,
+        to: v.to,
+        devanagari: verseLines(v.raw.devanagari),
+        transliteration: verseLines(v.raw.verse_text),
+        translation: plainTranslation(v.raw.translation),
+        hasPurport: Boolean(v.raw.purport && v.raw.purport.trim()),
+        url: v.raw.url,
+      })),
+    })),
+  };
+  await writeFile(join(outDir, "index.json"), JSON.stringify(index));
+
+  for (const v of verseEntries) {
+    const out = {
+      id: v.id,
+      synonyms: v.raw.synonyms,
+      purport: v.raw.purport,
+      references: (v.raw.references ?? []).map((r) => ({ text: r.text, ref: r.ref, targets: resolve(r.ref) })),
+      url: v.raw.url,
+    };
+    await writeFile(join(outDir, "verse", `${v.id}.json`), JSON.stringify(out));
+  }
+  for (const f of frontMatter) {
+    await writeFile(join(outDir, "front", `${f.id}.json`), JSON.stringify({ id: f.id, title: f.title, text: f.raw.purport, url: f.raw.url }));
+  }
+
+  // Front-matter references (e.g. the Introduction) become links from the section to the verse.
+  for (const f of frontMatter) {
+    for (const ref of f.raw.references ?? []) for (const t of resolve(ref.ref)) addLink(`front:${f.id}`, t, "refers-to", { field: ref.field });
+  }
+  await writeFile(join(outDir, "links.json"), JSON.stringify({ count: links.length, links }));
+
+  const refCount = links.filter((l) => l.type === "refers-to").length;
+  console.log(
+    `OK: ${chapters.length} chapters, ${verseEntries.length} verse entries covering ${totalVerses} verses, ` +
+      `${frontMatter.length} front-matter sections, ${refCount} cross-reference links.`,
+  );
+  console.log(`   verses per chapter: ${Object.values(counts).join(", ")}`);
+  if (unresolved.size) console.log(`   ${unresolved.size} cross-reference target(s) not found in the table of contents: ${[...unresolved.keys()].slice(0, 10).join(", ")}`);
+
+  // Size report, so we notice if the first-load file grows too big for phones.
+  const kb = async (p) => Math.round((await readFile(p)).length / 1024);
+  console.log(`   index.json ${await kb(join(outDir, "index.json"))} KB, links.json ${await kb(join(outDir, "links.json"))} KB, ${(await readdir(join(outDir, "verse"))).length} verse files`);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

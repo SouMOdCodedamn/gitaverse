@@ -1,0 +1,33 @@
+{
+  "name": "gitaverse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bhagavad-gita As It Is as an interactive cosmos. Demo; text from vedabase.cc (1972 edition).",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build && node scripts/postbuild-sw.mjs",
+    "content:fetch": "node scripts/fetch-vedabase.mjs",
+    "content:build": "node scripts/build-content.mjs && node scripts/build-graph.mjs",
+    "content": "node scripts/fetch-vedabase.mjs && node scripts/build-content.mjs && node scripts/build-graph.mjs",
+    "typecheck": "tsc --noEmit",
+    "graph": "node scripts/build-graph.mjs"
+  },
+  "dependencies": {
+    "minisearch": "^7.2.0",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-force-graph-3d": "^1.29.3",
+    "three": "^0.187.0",
+    "three-spritetext": "^1.10.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "d3-force-3d": "^3.0.8",
+    "typescript": "^7.0.2"
+  }
+}
