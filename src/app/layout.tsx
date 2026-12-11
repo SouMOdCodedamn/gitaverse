@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import "@fontsource-variable/noto-sans";
+import "@fontsource-variable/noto-sans/standard-italic.css";
+import "@fontsource-variable/noto-sans-devanagari";
 import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
 
