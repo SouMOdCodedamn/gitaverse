@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { allVerses, findVerse, getChapter, verseLabel } from "@/lib/content";
 import { VerseDetails } from "@/components/VerseDetails";
 import { BookmarkButton } from "@/components/BookmarkButton";
+import { VerseNotes } from "@/components/reflect/VerseNotes";
 
 export function generateStaticParams() {
   return allVerses().map((v) => ({ id: v.id }));
@@ -38,8 +39,12 @@ export default async function VersePage({ params }: { params: Promise<{ id: stri
 
       <div className="verse-tools">
         <BookmarkButton id={verse.id} />
-        <Link href={`/cosmos/?focus=${verse.id}`}>See it in the cosmos</Link>
+        <Link href={`/lineage/?node=${verse.id}`}>Trace its lineage</Link>
+        <Link href={`/cosmos/?focus=${verse.id}`}>See it in Explore</Link>
+        <Link href={`/reflect/?link=${verse.id}`}>Reflect on this verse</Link>
       </div>
+
+      <VerseNotes id={verse.id} />
 
       <p className="source">
         <a href={verse.url} rel="noopener">

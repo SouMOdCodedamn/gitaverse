@@ -120,7 +120,7 @@ export function AskView() {
           {result.ideas.length > 0 && (
             <p className="ask-ideas">
               {result.ideas.map(({ node }) => (
-                <Link key={node.id} href={`/cosmos/?focus=${encodeURIComponent(node.id)}`} className="idea-tag" style={{ borderColor: KIND_INFO[node.kind].color }}>
+                <Link key={node.id} href={`/lineage/?node=${encodeURIComponent(node.id)}`} className="idea-tag" style={{ borderColor: KIND_INFO[node.kind].color }}>
                   {node.label}
                 </Link>
               ))}
