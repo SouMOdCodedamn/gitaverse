@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { KIND_INFO, LINK_LABEL, neighbours, type GNode, type Graph, type LinkType } from "@/lib/graph";
 
-const ORDER: LinkType[] = ["heart", "teaches", "helps-with", "asks", "answered-in", "refers-to", "mentions", "spoke", "belongs-to", "in-section", "next-verse"];
+const ORDER: LinkType[] = ["heart", "part-of", "teaches", "helps-with", "asks", "answered-in", "refers-to", "mentions", "spoke", "belongs-to", "in-section", "next-verse"];
 
 export function NodePanel({ graph, node, onSelect, onClose }: { graph: Graph; node: GNode; onSelect: (id: string) => void; onClose: () => void }) {
   const groups = useMemo(() => {
@@ -53,7 +53,7 @@ export function NodePanel({ graph, node, onSelect, onClose }: { graph: Graph; no
           </div>
         </>
       )}
-      {(node.kind === "concept" || node.kind === "situation" || node.kind === "truth") && (
+      {(node.kind === "concept" || node.kind === "situation" || node.kind === "domain") && (
         <p>
           <Link href={`/ask/?q=${encodeURIComponent(node.label)}`}>Ask about {node.label} →</Link>
         </p>
@@ -68,13 +68,14 @@ export function NodePanel({ graph, node, onSelect, onClose }: { graph: Graph; no
               {title} <span className="muted">({items.length})</span>
             </h3>
             <ul>
-              {items.slice(0, 40).map(({ node: n }) => (
+              {items.slice(0, 40).map(({ node: n, pending }) => (
                 <li key={n.id}>
                   <button type="button" className="panel-link" onClick={() => onSelect(n.id)}>
                     <span className="dot" style={{ background: KIND_INFO[n.kind].color }} />
                     <span>
                       <b>{n.kind === "chapter" ? `${n.label}: ${n.sub}` : n.label}</b>
                       {n.kind === "verse" && n.sub && <span className="panel-snippet"> {n.sub.slice(0, 110)}{n.sub.length > 110 ? "…" : ""}</span>}
+                      {pending && <> <span className="pending-tag">pending review</span></>}
                     </span>
                   </button>
                 </li>
@@ -101,6 +102,7 @@ function reverseLabel(t: LinkType): string {
     case "refers-to": return "referred to from";
     case "next-verse": return "previous";
     case "heart": return "heart of the Gītā";
+    case "part-of": return "topics in this domain";
     default: return t;
   }
 }

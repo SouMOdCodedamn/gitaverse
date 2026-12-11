@@ -1,7 +1,9 @@
 // Lineage: for any point (a verse, teaching, life situation, question, chapter…), what leads to it and what follows from it.
 import type { GLink, GNode, Graph, LinkType } from "./graph";
+export const linkKey = (l: GLink) => `${l.source}|${l.target}|${l.type}`;
 
-export type LineageGroup = { title: string; items: GNode[]; total: number };
+/** links: for each item, the graph link that put it here (absent for computed groups). */
+export type LineageGroup = { title: string; items: GNode[]; total: number; links: Record<string, GLink> };
 export type Lineage = { left: LineageGroup[]; right: LineageGroup[] };
 
 type Rule = { side: "left" | "right"; title: string; order: number };
@@ -18,6 +20,7 @@ const RULES: Record<string, Rule> = {
   "helps-with|in": { side: "left", title: "Verses that help", order: 5 },
   "mentions|in": { side: "left", title: "Also touched on in", order: 6 },
   "belongs-to|out": { side: "left", title: "In chapter", order: 7 },
+  "part-of|out": { side: "left", title: "In domain", order: 0 },
   "in-section|out": { side: "left", title: "Part of", order: 7 },
 
   "next-verse|out": { side: "right", title: "Comes next", order: 0 },
@@ -31,9 +34,10 @@ const RULES: Record<string, Rule> = {
   "heart|out": { side: "right", title: "The heart verses", order: 6 },
   "in-section|in": { side: "right", title: "Chapters", order: 6 },
   "belongs-to|in": { side: "right", title: "Verses", order: 9 },
+  "part-of|in": { side: "right", title: "Topics in this domain", order: 1 },
 };
 
-const TOPIC = new Set(["concept", "situation", "truth"]);
+const TOPIC = new Set(["concept", "situation", "domain"]);
 const LIMIT = 24;
 
 export function nodeIndex(graph: Graph) {
@@ -43,29 +47,38 @@ export function nodeIndex(graph: Graph) {
 export function lineageOf(graph: Graph, id: string, byId = nodeIndex(graph)): Lineage {
   const focus = byId.get(id);
   if (!focus) return { left: [], right: [] };
-  const groups = new Map<string, { rule: Rule; items: GNode[] }>();
-  const push = (key: string, n: GNode) => {
+  const groups = new Map<string, { rule: Rule; items: GNode[]; links: Record<string, GLink> }>();
+  const push = (key: string, n: GNode, l: GLink) => {
     const rule = RULES[key];
     if (!rule) return;
-    if (!groups.has(key)) groups.set(key, { rule, items: [] });
+    if (!groups.has(key)) groups.set(key, { rule, items: [], links: {} });
     const g = groups.get(key)!;
-    if (!g.items.includes(n)) g.items.push(n);
+    if (!g.items.includes(n)) {
+      g.items.push(n);
+      g.links[n.id] = l;
+    }
   };
   const links = [...graph.links].sort((a, b) => b.weight - a.weight);
   for (const l of links) {
-    if (l.source === id && byId.has(l.target)) push(`${l.type}|out`, byId.get(l.target)!);
-    else if (l.target === id && byId.has(l.source)) push(`${l.type}|in`, byId.get(l.source)!);
+    if (l.source === id && byId.has(l.target)) push(`${l.type}|out`, byId.get(l.target)!, l);
+    else if (l.target === id && byId.has(l.source)) push(`${l.type}|in`, byId.get(l.source)!, l);
   }
 
-  const extra: { rule: Rule; items: GNode[] }[] = [];
-  const add = (side: Rule["side"], title: string, order: number, items: GNode[]) => items.length && extra.push({ rule: { side, title, order }, items });
+  const extra: { rule: Rule; items: GNode[]; links: Record<string, GLink> }[] = [];
+  const add = (side: Rule["side"], title: string, order: number, items: GNode[]) => items.length && extra.push({ rule: { side, title, order }, items, links: {} });
 
   if (TOPIC.has(focus.kind)) {
     const verses = versesOf(links, id);
     add("right", "Related teachings and situations", 7, relatedTopics(graph, byId, id, verses));
     add("right", "Arjuna's questions these verses answer", 8, questionsAnswering(graph, byId, verses));
   }
-  if (focus.kind === "question") {
+  if (focus.kind === "domain") {
+    const topics = links.filter((l) => l.target === id && l.type === "part-of").map((l) => l.source);
+    const score = new Map<string, number>();
+    for (const t of topics) for (const v of versesOf(links, t)) score.set(v, (score.get(v) ?? 0) + 1);
+    add("left", "Key verses of its topics", 6, ranked(score, byId, 12));
+  }
+    if (focus.kind === "question") {
     const answers = links.filter((l) => l.source === id && l.type === "answered-in").map((l) => l.target);
     add("right", "What the answer teaches", 7, topicsOfVerses(graph, byId, answers));
   }
@@ -84,7 +97,7 @@ export function lineageOf(graph: Graph, id: string, byId = nodeIndex(graph)): Li
     all
       .filter((g) => g.rule.side === side)
       .sort((a, b) => a.rule.order - b.rule.order)
-      .map((g) => ({ title: g.rule.title, items: g.items.slice(0, LIMIT), total: g.items.length }));
+      .map((g) => ({ title: g.rule.title, items: g.items.slice(0, LIMIT), total: g.items.length, links: g.links }));
   return { left: pick("left"), right: pick("right") };
 }
 

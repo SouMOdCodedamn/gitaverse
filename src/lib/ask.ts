@@ -47,7 +47,7 @@ export function createEngine(book: BookIndex, graph: Graph): Engine {
     if (!ideaVerses.has(l.target)) ideaVerses.set(l.target, []);
     ideaVerses.get(l.target)!.push({ id: l.source, weight: l.type === "mentions" ? 1 : 3, type: l.type });
   }
-  const ideas = graph.nodes.filter((n) => n.kind === "situation" || n.kind === "concept" || n.kind === "truth");
+  const ideas = graph.nodes.filter((n) => n.kind === "situation" || n.kind === "concept" || n.kind === "domain");
   const questions = graph.nodes.filter((n) => n.kind === "question");
 
   /** "6.13" or "6:13" → the entry holding it */
