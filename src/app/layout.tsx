@@ -17,6 +17,8 @@ export const metadata: Metadata = {
   },
   manifest: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/manifest.webmanifest`,
   appleWebApp: { capable: true, title: "GītāVerse", statusBarStyle: "black-translucent" },
+  // Demo for review: keep it out of search engines until BBT approves a public release.
+  robots: { index: false, follow: false, googleBot: { index: false, follow: false } },
   description: "Read Bhagavad-gītā As It Is by His Divine Grace A.C. Bhaktivedanta Swami Prabhupāda, verse by verse. Demo.",
 };
 

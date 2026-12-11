@@ -5,6 +5,10 @@
 //   public/data/bg/verse/<id>.json     word-for-word synonyms + purport, loaded only when opened
 //   public/data/bg/front/<id>.json     Dedication, Foreword, Preface, Introduction
 //   public/data/bg/links.json          graph seed: next-verse and Prabhupāda's own cross-references
+//   public/data/bg/purport-text.json   purports as plain text, for full-text search in the browser
+//
+// Every raw file must match its SHA-256 in content/raw/bg/<lang>/manifest.json, so nothing
+// edited by hand (or half-downloaded) can reach the site.
 //
 // The text is copied exactly as the API returned it (only whitespace around blockquote markers
 // is left to the renderer), as vedabase.cc's terms ask.
@@ -13,6 +17,7 @@
 
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const BOOK = "bg";
@@ -39,6 +44,22 @@ function parseVerseRef(ref) {
   return { chapter, from, to, id: `${chapter}.${m[2]}${m[3] ? `-${m[3]}` : ""}` };
 }
 
+/** Same hash as scripts/fetch-vedabase.mjs: of the parsed content, so file whitespace doesn't matter. */
+const hashOf = (data) => createHash("sha256").update(JSON.stringify(data)).digest("hex");
+
+/** Stable canonical id: bg/2/47 → BG_2_47, bg/1/16-18 → BG_1_16-18. */
+const canonicalId = (p) => `BG_${p.chapter}_${p.from}${p.to !== p.from ? `-${p.to}` : ""}`;
+
+/** Purport markdown → plain words for the search index only (the page shows the original). */
+const searchText = (md) =>
+  (md ?? "")
+    .replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, "$1")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/^#+\s*/gm, "")
+    .replace(/[*_]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
 /** Strips the markdown blockquote markers the API uses for verse lines. */
 const verseLines = (text) =>
   text == null ? null : text.split("\n").map((l) => l.replace(/^>\s?/, "")).join("\n").trim();
@@ -48,6 +69,15 @@ const plainTranslation = (text) => (text ?? "").trim().replace(/^\*\*([\s\S]*)\*
 
 async function main() {
   const toc = await readJson(join(rawDir, "toc.json"));
+  const manifest = await readJson(join(rawDir, "manifest.json")).catch(() => null);
+  if (!manifest) fail("no manifest.json (run: node scripts/fetch-vedabase.mjs --manifest)");
+  const provenance = (ref, raw) => {
+    const m = manifest?.entries?.[ref];
+    if (!m) fail(`${ref}: not in manifest.json`);
+    else if (raw && m.sha256 !== hashOf(raw)) fail(`${ref}: file differs from the copy recorded in manifest.json`);
+    return m ? { fetchedAt: m.fetchedAt, sha256: m.sha256 } : null;
+  };
+  if (manifest && manifest.entries.toc?.sha256 !== hashOf(toc)) fail("toc.json differs from the copy recorded in manifest.json");
 
   const frontMatter = [];
   const chapters = [];
@@ -57,6 +87,7 @@ async function main() {
     if (!node.children) {
       const raw = await readJson(fileFor(node.ref)).catch(() => null);
       if (!raw) fail(`missing raw file for ${node.ref}`);
+      provenance(node.ref, raw);
       frontMatter.push({ id: node.label, ref: node.ref, title: node.title, raw });
       continue;
     }
@@ -75,7 +106,7 @@ async function main() {
         fail(`missing raw file for ${v.ref} (run scripts/fetch-vedabase.mjs)`);
         continue;
       }
-      const entry = { ...p, ref: v.ref, raw };
+      const entry = { ...p, cid: canonicalId(p), ref: v.ref, raw, prov: provenance(v.ref, raw) };
       verseEntries.push(entry);
       chapter.verses.push(entry);
     }
@@ -106,6 +137,15 @@ async function main() {
     if (!r.verse_text) fail(`${v.id}: no transliteration`);
     if (!r.synonyms) fail(`${v.id}: no synonyms`);
     if (r.format !== "markdown") fail(`${v.id}: unexpected format ${r.format}`);
+  }
+
+  // no duplicate records
+  for (const key of ["id", "cid", "ref"]) {
+    const seenKeys = new Set();
+    for (const v of verseEntries) {
+      if (seenKeys.has(v[key])) fail(`duplicate ${key} ${v[key]}`);
+      seenKeys.add(v[key]);
+    }
   }
 
   // prev/next must walk the book in the same order as the table of contents
@@ -180,6 +220,7 @@ async function main() {
       verseCount: counts[c.n],
       verses: c.verses.map((v) => ({
         id: v.id,
+        cid: v.cid,
         from: v.from,
         to: v.to,
         devanagari: verseLines(v.raw.devanagari),
@@ -195,13 +236,18 @@ async function main() {
   for (const v of verseEntries) {
     const out = {
       id: v.id,
+      cid: v.cid,
+      ref: v.ref,
       synonyms: v.raw.synonyms,
       purport: v.raw.purport,
       references: (v.raw.references ?? []).map((r) => ({ text: r.text, ref: r.ref, targets: resolve(r.ref) })),
       url: v.raw.url,
+      source: v.prov,
     };
     await writeFile(join(outDir, "verse", `${v.id}.json`), JSON.stringify(out));
   }
+  const purportText = Object.fromEntries(verseEntries.filter((v) => v.raw.purport?.trim()).map((v) => [v.id, searchText(v.raw.purport)]));
+  await writeFile(join(outDir, "purport-text.json"), JSON.stringify(purportText));
   for (const f of frontMatter) {
     await writeFile(join(outDir, "front", `${f.id}.json`), JSON.stringify({ id: f.id, title: f.title, text: f.raw.purport, url: f.raw.url }));
   }
@@ -222,7 +268,7 @@ async function main() {
 
   // Size report, so we notice if the first-load file grows too big for phones.
   const kb = async (p) => Math.round((await readFile(p)).length / 1024);
-  console.log(`   index.json ${await kb(join(outDir, "index.json"))} KB, links.json ${await kb(join(outDir, "links.json"))} KB, ${(await readdir(join(outDir, "verse"))).length} verse files`);
+  console.log(`   index.json ${await kb(join(outDir, "index.json"))} KB, links.json ${await kb(join(outDir, "links.json"))} KB, purport-text.json ${await kb(join(outDir, "purport-text.json"))} KB, ${(await readdir(join(outDir, "verse"))).length} verse files`);
 }
 
 main().catch((err) => {

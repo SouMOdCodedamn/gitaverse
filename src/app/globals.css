@@ -113,6 +113,9 @@ button.primary:disabled { opacity: 0.5; cursor: default; }
 .hit { padding: 0.9rem 0; border-bottom: 1px solid var(--line); }
 .hit-ref { font-weight: 700; text-decoration: none; }
 .hit-translation { margin: 0.25rem 0; font-weight: 600; }
+.hit-snippet { margin: 0.25rem 0; font-size: 0.93rem; }
+.search-scope { display: flex; gap: 0.4rem; margin: 0.6rem 0 0.2rem; }
+.attribution { font-size: 0.85rem; color: var(--muted); margin-top: 0.4rem; }
 .hit-why { margin: 0; font-size: 0.82rem; color: var(--muted); }
 .ask-question { font-size: 0.95rem; color: var(--muted); }
 

@@ -1,6 +1,8 @@
 // Shapes of public/data/bg/index.json, shared by build-time and browser code.
 export type VerseSummary = {
   id: string;
+  /** Canonical id, e.g. BG_2_47 or BG_1_16-18. */
+  cid: string;
   from: number;
   to: number;
   devanagari: string | null;

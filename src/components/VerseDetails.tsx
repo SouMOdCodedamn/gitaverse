@@ -1,7 +1,7 @@
 "use client";
 // Word-for-word and purport are loaded only when the reader asks for them,
 // so the first view of a verse stays light: verse + translation.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Markdown } from "./Markdown";
 import { dataUrl } from "@/lib/paths";
 
@@ -30,6 +30,23 @@ export function VerseDetails({ id, hasPurport }: { id: string; hasPurport: boole
     setOpen((o) => ({ ...o, [part]: !o[part] }));
   }
 
+  // Links like /verse/2.47/#purport (from purport search) open the purport straight away.
+  const purportRef = useRef<HTMLElement>(null);
+  const fromHash = useRef(false);
+  useEffect(() => {
+    if (hasPurport && window.location.hash === "#purport") {
+      fromHash.current = true;
+      toggle("purport");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on first load
+  }, []);
+  useEffect(() => {
+    if (open.purport && fromHash.current) {
+      fromHash.current = false;
+      purportRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [open.purport]);
+
   return (
     <div className="details">
       <div className="details-buttons">
@@ -51,7 +68,7 @@ export function VerseDetails({ id, hasPurport }: { id: string; hasPurport: boole
         </section>
       )}
       {details && open.purport && (
-        <section className="purport">
+        <section className="purport" id="purport" ref={purportRef}>
           <h2>Purport</h2>
           <Markdown text={details.purport} />
         </section>
