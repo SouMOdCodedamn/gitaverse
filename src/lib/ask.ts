@@ -22,6 +22,11 @@ const STOP = new Set(
   "a an and are as at be but by can do does did for from had has have how i i'm im if in into is it its me my of on or our say says said should so that the their them then there these they this to too us was we what when where which who why will with would you your am been being feel feeling get getting keep know want tell".split(" "),
 );
 
+/** The meaningful words of a question (everyday words dropped). */
+export function keywordsOf(q: string) {
+  return [...new Set((q.toLowerCase().match(/[\p{L}]+/gu) ?? []).filter((w) => w.length > 2 && !STOP.has(w)))];
+}
+
 export type Engine = { ask: (q: string) => AskResult; search: (q: string, limit?: number) => VerseHit[] };
 
 export function createEngine(book: BookIndex, graph: Graph): Engine {
@@ -141,10 +146,13 @@ export function createEngine(book: BookIndex, graph: Graph): Engine {
 }
 
 /** Context handed to an optional AI model: only these verses may be cited. */
-export function aiContext(result: AskResult) {
-  const lines = result.verses.map((h) => `[Bg. ${h.verse.id}] ${h.verse.translation}`);
+export function aiContext(result: AskResult, quotes: Record<string, { text: string }[]> = {}) {
+  const lines = result.verses.map((h) => {
+    const q = (quotes[h.verse.id] ?? []).map((x) => x.text).join(" ");
+    return `[Bg. ${h.verse.id}] ${h.verse.translation}${q ? `\n   Purport excerpt: ${q}` : ""}`;
+  });
   const ideas = result.ideas.map((i) => i.node.label).join(", ");
-  return `Question: ${result.query}\n${ideas ? `Related themes: ${ideas}\n` : ""}\nVerses (Bhagavad-gītā As It Is, translations by Śrīla Prabhupāda):\n${lines.join("\n")}`;
+  return `Question: ${result.query}\n${ideas ? `Related themes: ${ideas}\n` : ""}\nVerses (Bhagavad-gītā As It Is, translations and purport excerpts by Śrīla Prabhupāda):\n${lines.join("\n")}`;
 }
 
 /** Every "Bg. x.y" an AI answer cites must be one of the verses we gave it. */
