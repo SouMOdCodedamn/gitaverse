@@ -124,3 +124,8 @@ main:has(.cosmos) { max-width: none; padding: 0; }
 /* Inputs and buttons use the same faces as the page. */
 button, input, select, textarea { font-family: var(--sans); }
 :lang(sa), :lang(hi) { font-family: var(--deva); }
+
+/* Product owner logo: white lettering, so it always sits on a dark badge. */
+.owner { display: inline-flex; align-items: center; background: #2a1416; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 0.5rem; padding: 0.25rem 0.5rem; line-height: 0; flex: none; }
+.owner img { height: 2.25rem; width: auto; display: block; }
+@media (max-width: 560px) { .owner img { height: 1.9rem; } }

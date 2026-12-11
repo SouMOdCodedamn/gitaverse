@@ -24,6 +24,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <header className="site-header">
+          <span className="owner" title="Product owner: Srila Prabhupada's ISKCON Vadodara">
+            {/* eslint-disable-next-line @next/next/no-img-element -- static export, image is already sized */}
+            <img src={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/iskcon-vadodara.png`} alt="Srila Prabhupada's ISKCON Vadodara" width={396} height={132} />
+          </span>
           <Link href="/" className="brand">
             GītāVerse
           </Link>
