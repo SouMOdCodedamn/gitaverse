@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import "@fontsource-variable/noto-sans";
 import "@fontsource-variable/noto-sans/standard-italic.css";
 import "@fontsource-variable/noto-sans-devanagari";
 import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { SiteHeader } from "@/components/SiteHeader";
 
 export const metadata: Metadata = {
   title: { default: "GītāVerse · Bhagavad-gītā As It Is", template: "%s · GītāVerse" },
@@ -26,34 +26,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <header className="site-header">
-          <span className="owner" title="Product owner: Srila Prabhupada's ISKCON Vadodara">
-            {/* eslint-disable-next-line @next/next/no-img-element -- static export, image is already sized */}
-            <img src={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/iskcon-vadodara.png`} alt="Srila Prabhupada's ISKCON Vadodara" width={396} height={132} />
-          </span>
-          <Link href="/" className="brand">
-            {/* eslint-disable-next-line @next/next/no-img-element -- static export, image is already sized */}
-            <img src={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/gitaverse-mark.png`} alt="" width={132} height={132} className="brand-mark" />
-            GītāVerse
-          </Link>
-          <span className="demo-tag">demo</span>
-          <nav className="site-nav" aria-label="Main">
-            <Link href="/">Read</Link>
-            <Link href="/cosmos/">Cosmos</Link>
-            <Link href="/ask/">Ask</Link>
-            <Link href="/search/">Search</Link>
-            <Link href="/bookmarks/">Saved</Link>
-          </nav>
-        </header>
+        <SiteHeader />
         <main>{children}</main>
         <ServiceWorker />
         <footer className="site-footer">
+          <p className="offering">
+            <span className="offering-mark" aria-hidden="true">❀</span>
+            Offered with love and gratitude at the lotus feet of His Divine Grace A.C. Bhaktivedanta Swami Śrīla Prabhupāda,
+            Founder-Ācārya of the International Society for Krishna Consciousness.
+          </p>
           <p>
-            Bhagavad-gītā As It Is by His Divine Grace A.C. Bhaktivedanta Swami Prabhupāda, original 1972 edition. Text from{" "}
+            Every verse, translation and purport here is from his <i>Bhagavad-gītā As It Is</i> (original 1972 edition), received through{" "}
             <a href="https://vedabase.cc/bg/" rel="noopener">
               vedabase.cc
-            </a>
-            , used with permission for this demo and shown unaltered.
+            </a>{" "}
+            and kept exactly as he gave it. May this small service help sincere souls come closer to Śrī Kṛṣṇa.
           </p>
         </footer>
       </body>

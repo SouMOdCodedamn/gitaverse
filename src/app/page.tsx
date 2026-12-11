@@ -12,6 +12,7 @@ export default function Home() {
         </p>
         <div className="hero-actions">
           <Link href="/cosmos/" className="primary-link">Explore the cosmos</Link>
+          <Link href="/lineage/" className="secondary-link">Trace a lineage</Link>
           <Link href="/ask/" className="secondary-link">Ask a question</Link>
         </div>
       </section>

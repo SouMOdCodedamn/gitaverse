@@ -3,13 +3,13 @@ import Link from "next/link";
 import { useBookmarks } from "@/lib/bookmarks";
 import { useBook } from "@/lib/useData";
 
-export function BookmarksView() {
+export function BookmarksView({ compact = false }: { compact?: boolean }) {
   const { list, toggle } = useBookmarks();
   const { data: book } = useBook();
   const verses = book ? book.chapters.flatMap((c) => c.verses) : [];
   return (
     <div>
-      <h1>Saved verses</h1>
+      {compact ? <h2>Saved verses</h2> : <h1>Saved verses</h1>}
       <p className="muted">Saved on this device only.</p>
       {list.length === 0 && <p>Nothing saved yet. Use “Save verse” on any verse.</p>}
       <ol className="hits">

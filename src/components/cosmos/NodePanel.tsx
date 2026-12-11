@@ -31,6 +31,9 @@ export function NodePanel({ graph, node, onSelect, onClose }: { graph: Graph; no
       <h2>{node.kind === "chapter" ? `${node.label}: ${node.sub}` : node.label}</h2>
       {node.sub && node.kind !== "chapter" && <p className={node.kind === "verse" ? "panel-translation" : "muted"}>{node.sub}</p>}
 
+      <p>
+        <Link href={`/lineage/?node=${encodeURIComponent(node.id)}`}>Trace its lineage →</Link>
+      </p>
       {node.kind === "verse" && (
         <p>
           <Link href={`/verse/${node.id}/`}>Read {node.label} with word-for-word and purport →</Link>
