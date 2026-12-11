@@ -28,7 +28,7 @@ export default async function VersePage({ params }: { params: Promise<{ id: stri
       </nav>
       <h1>{verseLabel(verse.id)}</h1>
 
-      {verse.devanagari && <p className="devanagari">{verse.devanagari}</p>}
+      {verse.devanagari && <p className="devanagari" lang="sa">{verse.devanagari}</p>}
       {verse.transliteration && <p className="transliteration">{verse.transliteration}</p>}
 
       <h2 className="label">Translation</h2>

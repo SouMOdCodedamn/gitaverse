@@ -160,7 +160,7 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
       if (showLabel && !dim) {
         const text = n.kind === "chapter" ? `${n.n}. ${n.sub}` : n.kind === "question" ? n.label : n.label;
         const label = new SpriteText(text, n.kind === "verse" ? 3.2 : n.kind === "core" || n.kind === "section" ? 7 : 4.2, dark ? "#efe9dc" : "#2a241b");
-        label.fontFace = "Georgia, serif";
+        label.fontFace = "'Noto Sans Variable', 'Noto Sans Devanagari Variable', sans-serif";
         const obj = label as unknown as THREE.Object3D;
         obj.position.y = n.kind === "section" ? 12 : info.size + (n.kind === "verse" ? 3 : 6);
         group.add(obj);

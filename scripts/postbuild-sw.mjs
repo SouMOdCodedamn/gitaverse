@@ -12,7 +12,7 @@ async function walk(dir) {
   return files.flat();
 }
 
-const assets = (await walk(join(out, "_next", "static"))).filter((f) => /\.(js|css|woff2)$/.test(f)).map((f) => "/" + relative(out, f).split("\\").join("/"));
+const assets = (await walk(join(out, "_next", "static"))).filter((f) => /\.(js|css|woff2)$/.test(f) && !/(cyrillic|greek|vietnamese)/.test(f)).map((f) => "/" + relative(out, f).split("\\").join("/"));
 const sw = join(out, "sw.js");
 const src = await readFile(sw, "utf8");
 if (!src.includes("const ASSETS = [];")) throw new Error("sw.js has no ASSETS placeholder");
