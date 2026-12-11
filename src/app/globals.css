@@ -129,3 +129,6 @@ button, input, select, textarea { font-family: var(--sans); }
 .owner { display: inline-flex; align-items: center; background: #2a1416; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 0.5rem; padding: 0.25rem 0.5rem; line-height: 0; flex: none; }
 .owner img { height: 2.25rem; width: auto; display: block; }
 @media (max-width: 560px) { .owner img { height: 1.9rem; } }
+.brand { display: inline-flex; align-items: center; gap: 0.45rem; }
+.brand-mark { height: 2.1rem; width: 2.1rem; border-radius: 0.5rem; display: block; }
+@media (max-width: 560px) { .brand-mark { height: 1.8rem; width: 1.8rem; } }

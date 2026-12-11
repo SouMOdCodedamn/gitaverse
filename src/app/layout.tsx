@@ -9,7 +9,10 @@ import { ServiceWorker } from "@/components/ServiceWorker";
 export const metadata: Metadata = {
   title: { default: "GītāVerse · Bhagavad-gītā As It Is", template: "%s · GītāVerse" },
   icons: {
-    icon: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/favicon.svg`,
+    icon: [
+      { url: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/favicon-32.png`, sizes: "32x32", type: "image/png" },
+      { url: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/favicon-48.png`, sizes: "48x48", type: "image/png" },
+    ],
     apple: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/apple-touch-icon.png`,
   },
   manifest: `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/manifest.webmanifest`,
@@ -17,7 +20,7 @@ export const metadata: Metadata = {
   description: "Read Bhagavad-gītā As It Is by His Divine Grace A.C. Bhaktivedanta Swami Prabhupāda, verse by verse. Demo.",
 };
 
-export const viewport = { themeColor: "#8a4b12" };
+export const viewport = { themeColor: "#09081a" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -29,6 +32,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <img src={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/iskcon-vadodara.png`} alt="Srila Prabhupada's ISKCON Vadodara" width={396} height={132} />
           </span>
           <Link href="/" className="brand">
+            {/* eslint-disable-next-line @next/next/no-img-element -- static export, image is already sized */}
+            <img src={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/gitaverse-mark.png`} alt="" width={132} height={132} className="brand-mark" />
             GītāVerse
           </Link>
           <span className="demo-tag">demo</span>

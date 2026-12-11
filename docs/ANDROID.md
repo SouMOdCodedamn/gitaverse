@@ -25,3 +25,10 @@ The command-line alternative to PWABuilder is Google's [Bubblewrap](https://gith
 
 - Get written approval for the store listing from the content's rights holders (vedabase.cc for the demo text, BBT for a public release).
 - Use a store description that names Śrīla Prabhupāda as author and vedabase.cc as the text source.
+
+## App icon
+
+- `public/icon-512.png` and `public/icon-192.png`: the GītāVerse app icon (rounded, for browsers and install prompts).
+- `public/icon-maskable-512.png`: full-bleed version with the design inside Android's safe zone, used for the home-screen icon. Use this file as the 512×512 Play Store icon.
+- `public/apple-touch-icon.png`: iPhone home-screen icon.
+- `public/favicon-32.png`, `public/favicon-48.png`, `public/gitaverse-mark.png`: the G mark for browser tabs and the site header.
