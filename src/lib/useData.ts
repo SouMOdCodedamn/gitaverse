@@ -37,3 +37,25 @@ function useJson<T>(path: string) {
 
 export const useGraph = () => useJson<Graph>("bg/graph.json");
 export const useBook = () => useJson<BookIndex>("bg/index.json");
+
+export type EvidenceRecord = {
+  source: string;
+  target: string;
+  type: string;
+  rel: string;
+  evidence: string;
+  status: "verified" | "pending";
+  confidence: number;
+  ref?: string;
+  field?: "translation" | "synonyms" | "purport" | "transliteration";
+  quote?: string | null;
+  note: string;
+};
+export type EvidenceFile = {
+  version: number;
+  builtAt: string;
+  stats: { links: number; byEvidence: Record<string, number>; byStatus: Record<string, number> };
+  domains: { id: string; label: string; gloss: string; truth?: string; shown: boolean; topics: string[] }[];
+  records: EvidenceRecord[];
+};
+export const useEvidence = () => useJson<EvidenceFile>("bg/evidence.json");

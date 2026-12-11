@@ -32,6 +32,12 @@ Text: original 1972 edition from [vedabase.cc](https://vedabase.cc/en/api/), use
 
 **Review needed:** every anchor verse and word list in `scripts/ontology.mjs` was chosen editorially and should be checked by devotees before any public launch. Edit the file and run `npm run graph`.
 
+### Evidence and review (master brief, Phase 2)
+
+Every link has an evidence record in `public/data/bg/evidence.json` (built by `scripts/build-graph.mjs` with `scripts/evidence.mjs`): the brief's relation type, an evidence class (in the verse, in the purport, cited in the purport, book structure, editorial reading, applied to life), a status (verified or pending), a confidence, and where possible an exact quote with its verse and field. The build fails if any quote is not found word for word in the unaltered text (Stage B). Links taken mechanically from the book are verified; everything editorial is pending until devotees approve it on `/review/`, whose decisions export as a JSON file. Lineage and the Explore panel mark pending links.
+
+The 19 domains of the brief are in `scripts/ontology.mjs` (`DOMAINS`, `PLACEMENT`). The five truths of the Introduction are the first five tattvas; a domain with no topic placed in it yet (Relationships, Social responsibility) is listed but kept out of the graph rather than filled with arbitrary links.
+
 ## How the content works
 
 ```

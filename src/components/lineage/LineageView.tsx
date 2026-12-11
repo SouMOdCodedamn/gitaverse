@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { KIND_INFO, type GNode } from "@/lib/graph";
-import { isTopic, lineageOf, nodeIndex, type LineageGroup } from "@/lib/lineage";
-import { useBook, useGraph } from "@/lib/useData";
+import { EVIDENCE_LABEL, KIND_INFO, type GNode } from "@/lib/graph";
+import { isTopic, lineageOf, linkKey, nodeIndex, type LineageGroup } from "@/lib/lineage";
+import { useBook, useEvidence, useGraph, type EvidenceRecord } from "@/lib/useData";
 import { NodePicker, nodeTitle } from "./NodePicker";
 
 const DEFAULT = "2.47";
@@ -34,7 +34,10 @@ export function LineageView() {
       <header className="lineage-head">
         <div>
           <h1>Lineage</h1>
-          <p className="muted">Choose any verse, teaching or life situation. On the left is what leads to it, on the right what follows from it.</p>
+          <p className="muted">
+            Choose any verse, teaching or life situation. On the left is what leads to it, on the right what follows from it. Links marked{" "}
+            <span className="pending-tag">pending review</span> are editorial and not yet checked by devotees. <Link href="/review/">Review links</Link>
+          </p>
         </div>
         <NodePicker graph={graph} onPick={go} placeholder="Find a verse or topic, e.g. 2.47, surrender, fear" />
       </header>
@@ -51,7 +54,7 @@ export function LineageView() {
 
       <section className="lineage-browse" aria-label="Browse topics">
         <h2 className="section-title">Start from a topic</h2>
-        {(["truth", "concept", "situation", "question", "chapter", "speaker"] as const).map((k) => (
+        {(["domain", "concept", "situation", "question", "chapter", "speaker"] as const).map((k) => (
           <div key={k} className="browse-row">
             <h3 style={{ color: KIND_INFO[k].color }}>{KIND_INFO[k].label}</h3>
             <div className="chip-row">
@@ -91,8 +94,14 @@ function FocusCard({ node, devanagari, transliteration }: { node: GNode; devanag
   );
 }
 
+function useEvidenceIndex() {
+  const { data } = useEvidence();
+  return useMemo(() => (data ? new Map(data.records.map((r) => [`${r.source}|${r.target}|${r.type}`, r])) : null), [data]);
+}
+
 function Diagram({ focus, left, right, onPick, children }: { focus: GNode; left: LineageGroup[]; right: LineageGroup[]; onPick: (id: string) => void; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  const evidence = useEvidenceIndex();
   const [paths, setPaths] = useState<{ d: string; color: string }[]>([]);
 
   const measure = useCallback(() => {
@@ -152,14 +161,14 @@ function Diagram({ focus, left, right, onPick, children }: { focus: GNode; left:
           <path key={i} d={p.d} stroke={p.color} />
         ))}
       </svg>
-      <Column side="left" groups={left} onPick={onPick} empty="This is where it begins." />
+      <Column side="left" groups={left} onPick={onPick} evidence={evidence} empty="This is where it begins." />
       <div className="lineage-focus">{children}</div>
-      <Column side="right" groups={right} onPick={onPick} empty="Nothing further is linked yet." />
+      <Column side="right" groups={right} onPick={onPick} evidence={evidence} empty="Nothing further is linked yet." />
     </div>
   );
 }
 
-function Column({ side, groups, onPick, empty }: { side: "left" | "right"; groups: LineageGroup[]; onPick: (id: string) => void; empty: string }) {
+function Column({ side, groups, onPick, evidence, empty }: { side: "left" | "right"; groups: LineageGroup[]; onPick: (id: string) => void; evidence: Map<string, EvidenceRecord> | null; empty: string }) {
   return (
     <div className={`lineage-col lineage-${side}`}>
       <p className="lineage-col-title">{side === "left" ? "What leads here" : "What follows"}</p>
@@ -182,6 +191,7 @@ function Column({ side, groups, onPick, empty }: { side: "left" | "right"; group
                   <b>{nodeTitle(n)}</b>
                   {n.kind === "verse" && n.sub && <span className="lineage-snippet">{n.sub.length > 120 ? `${n.sub.slice(0, 120)}…` : n.sub}</span>}
                   {n.kind === "question" && n.sub && <span className="lineage-snippet">{n.sub.length > 100 ? `${n.sub.slice(0, 100)}…` : n.sub}</span>}
+                  <Evidence link={g.links[n.id]} record={g.links[n.id] ? evidence?.get(linkKey(g.links[n.id])) : undefined} />
                 </button>
               </li>
             ))}
@@ -190,5 +200,17 @@ function Column({ side, groups, onPick, empty }: { side: "left" | "right"; group
         </section>
       ))}
     </div>
+  );
+}
+
+function Evidence({ link, record }: { link?: import("@/lib/graph").GLink; record?: EvidenceRecord }) {
+  if (!link?.ev) return <span className="ev-line muted">Related by shared verses</span>;
+  const pending = link.st === "p";
+  return (
+    <span className="ev-line" title={record ? `${record.note}${record.quote ? `\n“${record.quote}”` : ""}` : undefined}>
+      <span className="muted">{EVIDENCE_LABEL[link.ev]}</span>
+      {pending && <span className="pending-tag">pending review</span>}
+      {record?.quote && (record.field === "purport" || record.field === "synonyms") && <span className="ev-quote">“{record.quote}”</span>}
+    </span>
   );
 }

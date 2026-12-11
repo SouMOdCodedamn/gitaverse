@@ -2,7 +2,7 @@
 // Pages and data are cached as they are visited, and the reader's core files are cached
 // on install, so the Gītā keeps working without a connection. Bump VERSION when
 // public/data changes so visitors fetch fresh copies.
-const VERSION = "gitaverse-v4";
+const VERSION = "gitaverse-v5";
 const BASE = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 // scripts/postbuild-sw.mjs fills ASSETS with the built JavaScript and CSS, so every view works offline.
 const ASSETS = [];

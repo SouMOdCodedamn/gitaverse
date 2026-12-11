@@ -231,3 +231,22 @@ a.chip { display: inline-flex; align-items: center; gap: 0.4rem; text-decoration
   .search-trigger { padding: 0.45rem 0.55rem; }
 }
 @media (max-width: 400px) { .owner img { height: 1.6rem; } .brand-mark { height: 1.6rem; width: 1.6rem; } }
+
+/* ── evidence ───────────────────────────────────────────────────────────── */
+.ev-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.45rem; font-size: 0.76rem; margin-top: 0.15rem; }
+.ev-quote { flex-basis: 100%; color: var(--muted); font-style: italic; font-size: 0.78rem; line-height: 1.4; }
+.pending-tag { display: inline-block; font-size: 0.7rem; font-weight: 600; padding: 0 0.4rem; border-radius: 999px; border: 1px dashed #c98a2b; color: #c98a2b; white-space: nowrap; }
+.review-stats, .review-filters { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0.8rem 0; }
+.review-filters select { font: inherit; padding: 0.5rem 0.6rem; border-radius: 0.6rem; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.review-filters .search-input { flex: 1 1 14rem; width: auto; font-size: 0.95rem; padding: 0.5rem 0.7rem; }
+.review-list { list-style: none; padding: 0; display: grid; gap: 0.6rem; }
+.review-item { border: 1px solid var(--line); border-radius: 0.7rem; padding: 0.7rem 0.9rem; }
+.review-item.is-approve { border-color: #3f9b6a; }
+.review-item.is-reject { border-color: #c0392b; opacity: 0.75; }
+.review-ends { display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: center; }
+.review-ends a { font-weight: 600; text-decoration: none; color: var(--fg); border-left: 3px solid; padding-left: 0.4rem; }
+.review-meta { font-size: 0.85rem; margin: 0.3rem 0; }
+.review-quote { margin: 0.3rem 0; padding-left: 0.8rem; border-left: 2px solid var(--line); font-style: italic; font-size: 0.92rem; }
+.review-quote cite { font-style: normal; font-size: 0.82rem; }
+.review-actions { display: flex; gap: 0.4rem; }
+.domain-list { padding-left: 1.1rem; }
