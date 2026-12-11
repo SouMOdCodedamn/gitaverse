@@ -259,3 +259,11 @@ a.chip { display: inline-flex; align-items: center; gap: 0.4rem; text-decoration
 .review-quote cite { font-style: normal; font-size: 0.82rem; }
 .review-actions { display: flex; gap: 0.4rem; }
 .domain-list { padding-left: 1.1rem; }
+
+/* ── ask: purport quotes ────────────────────────────────────────────────── */
+.purport-quote { margin: 0.6rem 0 0.4rem; padding: 0.6rem 0.9rem; border-left: 3px solid var(--accent); background: var(--seg-bg); border-radius: 0 0.6rem 0.6rem 0; }
+.purport-quote figcaption { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+.purport-quote blockquote { margin: 0.35rem 0; font-size: 0.97rem; line-height: 1.6; }
+.purport-quote mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; padding: 0 0.1em; border-radius: 0.2em; }
+.quote-source { font-size: 0.82rem; }
+.answer-purport { border-top: 1px solid var(--line); padding-top: 0.5rem; }

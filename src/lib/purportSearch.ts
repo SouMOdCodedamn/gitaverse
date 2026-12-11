@@ -6,7 +6,7 @@ import { dataUrl } from "./paths";
 
 export type PurportHit = { id: string; score: number; snippet: string };
 
-let engine: Promise<{ search: (q: string, limit?: number) => PurportHit[] }> | null = null;
+let engine: Promise<{ search: (q: string, limit?: number, combineWith?: "AND" | "OR") => PurportHit[] }> | null = null;
 
 export function loadPurportSearch() {
   engine ??= fetch(dataUrl("bg/purport-text.json"))
@@ -21,8 +21,8 @@ export function loadPurportSearch() {
       });
       mini.addAll(Object.entries(texts).map(([id, text]) => ({ id, text })));
       return {
-        search(q: string, limit = 40) {
-          return mini.search(q).slice(0, limit).map((r) => ({ id: String(r.id), score: r.score, snippet: snippet(texts[r.id], r.terms) }));
+        search(q: string, limit = 40, combineWith: "AND" | "OR" = "AND") {
+          return mini.search(q, { combineWith }).slice(0, limit).map((r) => ({ id: String(r.id), score: r.score, snippet: snippet(texts[r.id], r.terms) }));
         },
       };
     })

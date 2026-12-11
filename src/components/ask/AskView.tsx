@@ -2,7 +2,10 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { aiContext, citationsAreValid, createEngine, type AskResult } from "@/lib/ask";
+import { aiContext, citationsAreValid, createEngine, keywordsOf, type AskResult, type VerseHit } from "@/lib/ask";
+import { loadPurportSearch } from "@/lib/purportSearch";
+import { bestQuotes, loadVerseDetails, matcherFor, type Quote } from "@/lib/purportQuotes";
+import { Markdown } from "@/components/Markdown";
 import { askAi, loadAi, PROVIDERS, saveAi, type AiSettings } from "@/lib/ai";
 import { useBook, useGraph } from "@/lib/useData";
 import { KIND_INFO } from "@/lib/graph";
@@ -29,6 +32,14 @@ export function AskView() {
   const [aiBusy, setAiBusy] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const abort = useRef<AbortController | null>(null);
+  // verses found through the purports, and the purport sentences that answer the question, per verse
+  const [extra, setExtra] = useState<VerseHit[]>([]);
+  const [quotes, setQuotes] = useState<Record<string, Quote[]>>({});
+  const [purports, setPurports] = useState<Record<string, string | null>>({});
+  const [words, setWords] = useState<string[]>([]);
+  const [reading, setReading] = useState(false);
+  const runId = useRef(0);
+  const verseIndex = useMemo(() => new Map(book?.chapters.flatMap((c) => c.verses.map((v) => [v.id, { ...v, chapter: c.n }] as const)) ?? []), [book]);
 
   useEffect(() => setAi(loadAi()), []);
 
@@ -38,19 +49,65 @@ export function AskView() {
     setResult(r);
     setAiText(null);
     setAiNote(null);
+    setExtra([]);
+    setQuotes({});
+    setPurports({});
     const url = new URL(window.location.href);
     url.searchParams.set("q", text);
     window.history.replaceState(null, "", url);
-    if (ai && r.verses.length && !r.crisis) void runAi(r, ai);
+    void gatherPurports(r, text);
   }
 
-  async function runAi(r: AskResult, settings: AiSettings) {
+  /** Search the purports too, then pull the most relevant sentences from each verse's purport. */
+  async function gatherPurports(r: AskResult, text: string) {
+    const id = ++runId.current;
+    const own = keywordsOf(text);
+    const fromIdeas = r.ideas.slice(0, 2).flatMap(({ node }) => keywordsOf(node.label));
+    const all = [...new Set([...own, ...fromIdeas])];
+    setWords(all);
+    setReading(true);
+    let found: VerseHit[] = [];
+    try {
+      if (!r.crisis && own.length) {
+        const search = await loadPurportSearch();
+        const have = new Set(r.verses.map((h) => h.verse.id));
+        found = search
+          .search(own.join(" "), 12, own.length > 1 ? "AND" : "OR")
+          .concat(own.length > 1 ? search.search(own.join(" "), 12, "OR") : [])
+          .filter((h, i, arr) => !have.has(h.id) && verseIndex.has(h.id) && arr.findIndex((x) => x.id === h.id) === i)
+          .slice(0, 3)
+          .map((h) => ({ verse: verseIndex.get(h.id)!, score: h.score, reasons: [`The purport speaks of ${own.slice(0, 3).join(", ")}`] }));
+      }
+    } catch {
+      // purport search is a bonus; the verses found already still stand
+    }
+    if (id !== runId.current) return;
+    setExtra(found);
+    const shown = [...r.verses, ...found];
+    const details = await Promise.all(shown.map((h) => loadVerseDetails(h.verse.id).catch(() => null)));
+    if (id !== runId.current) return;
+    const q: Record<string, Quote[]> = {};
+    const p: Record<string, string | null> = {};
+    shown.forEach((h, i) => {
+      const purport = details[i]?.purport ?? null;
+      p[h.verse.id] = purport;
+      let best = bestQuotes(purport, own, 2);
+      if (!best.length) best = bestQuotes(purport, all, 1);
+      q[h.verse.id] = best;
+    });
+    setQuotes(q);
+    setPurports(p);
+    setReading(false);
+    if (ai && shown.length && !r.crisis) void runAi({ ...r, verses: shown }, ai, q);
+  }
+
+  async function runAi(r: AskResult, settings: AiSettings, q: Record<string, Quote[]>) {
     abort.current?.abort();
     const ctl = new AbortController();
     abort.current = ctl;
     setAiBusy(true);
     try {
-      const text = await askAi(settings, aiContext(r), ctl.signal);
+      const text = await askAi(settings, aiContext(r, q), ctl.signal);
       if (citationsAreValid(text, r)) setAiText(text);
       else setAiNote("The AI answer cited verses outside the ones found, so it is not shown. The verses below are the answer.");
     } catch (err) {
@@ -74,7 +131,7 @@ export function AskView() {
       <h1>Ask the Gītā</h1>
       <p className="muted">
         Write a question or what is on your heart. The answer is made of Śrīla Prabhupāda&apos;s own translations, found through the
-        teachings and life situations in the cosmos.
+        teachings and life situations in the cosmos, with the sentences of his purports that speak most directly to your words.
       </p>
 
       <form
@@ -136,18 +193,12 @@ export function AskView() {
           )}
           {aiNote && <p className="notice">{aiNote}</p>}
 
-          {result.verses.length === 0 ? (
+          {result.verses.length + extra.length === 0 ? (
             <p>No verse matched those words. Try saying it another way, or browse the <Link href="/cosmos/">cosmos</Link>.</p>
           ) : (
             <ol className="hits">
-              {result.verses.map((h) => (
-                <li key={h.verse.id} className="hit">
-                  <Link href={`/verse/${h.verse.id}/`} className="hit-ref">
-                    Bg. {h.verse.id}
-                  </Link>
-                  <p className="hit-translation">{h.verse.translation}</p>
-                  <p className="hit-why">{h.reasons.join(" · ")}</p>
-                </li>
+              {[...result.verses, ...extra].map((h) => (
+                <AnswerVerse key={h.verse.id} hit={h} quotes={quotes[h.verse.id]} purport={purports[h.verse.id]} words={words} loading={reading} />
               ))}
             </ol>
           )}
@@ -162,6 +213,68 @@ export function AskView() {
         </section>
       )}
     </div>
+  );
+}
+
+function AnswerVerse({ hit, quotes, purport, words, loading }: { hit: VerseHit; quotes?: Quote[]; purport?: string | null; words: string[]; loading: boolean }) {
+  const [open, setOpen] = useState(false);
+  const id = hit.verse.id;
+  return (
+    <li className="hit answer">
+      <Link href={`/verse/${id}/`} className="hit-ref">Bg. {id}</Link>
+      <p className="hit-translation">{hit.verse.translation}</p>
+      {quotes && quotes.length > 0 && (
+        <figure className="purport-quote">
+          <figcaption>From Śrīla Prabhupāda&apos;s purport</figcaption>
+          {quotes.map((q, i) => (
+            <blockquote key={i}>
+              <Highlighted text={q.text} words={words} />
+            </blockquote>
+          ))}
+          <Link href={`/verse/${id}/#purport`} className="quote-source">Bg. {id}, purport</Link>
+        </figure>
+      )}
+      {loading && quotes === undefined && <p className="muted hit-why">Reading the purport…</p>}
+      <p className="hit-why">{hit.reasons.join(" · ")}</p>
+      {purport && (
+        <>
+          <button type="button" className="link-button" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            {open ? "Hide the full purport" : "Read the full purport"}
+          </button>
+          {open && (
+            <section className="purport answer-purport">
+              <Markdown text={purport} />
+            </section>
+          )}
+        </>
+      )}
+    </li>
+  );
+}
+
+/** A purport sentence exactly as written; matched words are only highlighted, and italics kept. */
+function Highlighted({ text, words }: { text: string; words: string[] }) {
+  const clean = text.replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, "$1");
+  return (
+    <>
+      {clean.split(/(\*[^*]+\*)/g).map((part, i) => {
+        const italic = /^\*[^*]+\*$/.test(part);
+        const body = italic ? part.slice(1, -1) : part;
+        const re = matcherFor(words);
+        const pieces: React.ReactNode[] = [];
+        let last = 0;
+        if (re) {
+          for (const m of body.matchAll(re)) {
+            const start = (m.index ?? 0) + m[1].length;
+            pieces.push(body.slice(last, start));
+            pieces.push(<mark key={start}>{body.slice(start, (m.index ?? 0) + m[0].length)}</mark>);
+            last = (m.index ?? 0) + m[0].length;
+          }
+        }
+        pieces.push(body.slice(last));
+        return italic ? <i key={i}>{pieces}</i> : <span key={i}>{pieces}</span>;
+      })}
+    </>
   );
 }
 
