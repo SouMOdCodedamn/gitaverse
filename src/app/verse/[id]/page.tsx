@@ -51,6 +51,10 @@ export default async function VersePage({ params }: { params: Promise<{ id: stri
           Read {verseLabel(verse.id)} on vedabase.cc
         </a>
       </p>
+      <p className="attribution">
+        Textual source: <i>Bhagavad-gītā As It Is</i>, His Divine Grace A.C. Bhaktivedanta Swami Śrīla Prabhupāda. Source:{" "}
+        <a href={verse.url} rel="noopener">Vedabase.cc</a> ({verse.cid}).
+      </p>
 
       <nav className="pager">
         {prev ? <Link href={`/verse/${prev.id}/`}>← {verseLabel(prev.id)}</Link> : <span />}
