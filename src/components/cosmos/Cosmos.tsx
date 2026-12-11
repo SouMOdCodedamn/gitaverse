@@ -1,12 +1,15 @@
 "use client";
 // The 3D cosmos: three orbits of chapters (karma above, bhakti in the middle, jñāna below)
-// around Śrī Kṛṣṇa at the centre, with the five truths circling the core and teachings,
+// around Śrī Kṛṣṇa at the centre, with the domains (tattvas) circling the core and teachings,
 // life situations and Arjuna's questions drawn in by the verses that teach them.
 // Positions come precomputed in graph.json, so no physics runs in the browser.
+// Look: always a night sky. Smooth lit spheres with soft halos, glowing orbit rings, a starfield,
+// a gentle bloom over everything, and HTML labels placed each frame so that no two ever overlap.
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import SpriteText from "three-spritetext";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { ForceGraphMethods, LinkObject, NodeObject } from "react-force-graph-3d";
 import { useGraph } from "@/lib/useData";
 import { KIND_INFO, endId, type GLink, type GNode, type LinkType, type NodeKind } from "@/lib/graph";
@@ -21,6 +24,48 @@ type L = LinkObject<N, GLink>;
 
 const ALL_KINDS = Object.keys(KIND_INFO) as NodeKind[];
 const DEFAULT_HIDDEN_LINKS: LinkType[] = ["next-verse", "spoke", "mentions", "belongs-to", "answered-in", "refers-to"];
+const BG = "#070a18";
+const GOLD = "#f2c76e";
+
+// Label priority (lower wins a contested spot) and size by kind.
+const LABEL: Record<NodeKind, { pri: number; px: number; weight: number; gap: number }> = {
+  core: { pri: 0, px: 16, weight: 700, gap: 22 },
+  section: { pri: 1, px: 13, weight: 700, gap: 14 },
+  chapter: { pri: 2, px: 12, weight: 600, gap: 12 },
+  domain: { pri: 3, px: 11.5, weight: 600, gap: 11 },
+  question: { pri: 5, px: 11, weight: 500, gap: 9 },
+  concept: { pri: 4, px: 11, weight: 500, gap: 9 },
+  situation: { pri: 4, px: 11, weight: 500, gap: 9 },
+  speaker: { pri: 6, px: 11, weight: 500, gap: 9 },
+  verse: { pri: 7, px: 10.5, weight: 500, gap: 6 },
+};
+const MAX_CHARS = 30;
+const clip = (t: string) => (t.length > MAX_CHARS ? `${t.slice(0, MAX_CHARS - 1).trimEnd()}…` : t);
+const labelText = (n: GNode) => clip(n.kind === "chapter" ? `${n.n}. ${n.sub}` : n.kind === "speaker" ? `${n.label} (speaker)` : n.label);
+
+// Shared three.js resources, made once.
+let haloTexture: THREE.Texture | null = null;
+function halo() {
+  if (haloTexture) return haloTexture;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "rgba(255,255,255,0.9)");
+  grad.addColorStop(0.25, "rgba(255,255,255,0.35)");
+  grad.addColorStop(0.6, "rgba(255,255,255,0.08)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  haloTexture = new THREE.CanvasTexture(c);
+  return haloTexture;
+}
+const geometries = new Map<string, THREE.SphereGeometry>();
+const sphereGeometry = (r: number, seg: number) => {
+  const k = `${r}|${seg}`;
+  if (!geometries.has(k)) geometries.set(k, new THREE.SphereGeometry(r, seg, Math.round(seg * 0.75)));
+  return geometries.get(k)!;
+};
 
 function useSize(ref: React.RefObject<HTMLDivElement | null>) {
   const [size, setSize] = useState({ w: 800, h: 600 });
@@ -42,14 +87,12 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
   const [hover, setHover] = useState<string | null>(null);
   const [hiddenKinds, setHiddenKinds] = useState<Set<NodeKind>>(new Set());
   const [showWeak, setShowWeak] = useState(false);
-  const [dark, setDark] = useState(true);
-
+  const labelLayer = useRef<HTMLDivElement>(null);
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
+  const reduceMotion = useRef(false);
   useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    setDark(mq.matches);
-    const on = (e: MediaQueryListEvent) => setDark(e.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
+    reduceMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }, []);
 
   const data = useMemo(() => {
@@ -85,7 +128,7 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
       if (!n || !fg.current) return;
       const [x, y, z] = n.pos;
       const len = Math.hypot(x, y, z) || 1;
-      const dist = n.kind === "verse" ? 160 : 240;
+      const dist = n.kind === "verse" ? 170 : 340;
       const k = 1 + dist / len;
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       fg.current.cameraPosition(len < 5 ? { x: 0, y: 120, z: 380 } : { x: x * k, y: y * k + 40, z: z * k }, { x, y, z }, reduce ? 0 : 1000);
@@ -101,7 +144,7 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
     placed.current = true;
     setMounted(true);
     if (selected) flyTo(selected);
-    else fg.current.cameraPosition({ x: 0, y: 380, z: 1050 }, { x: 0, y: 0, z: 0 }, 0);
+    else fg.current.cameraPosition(home(), { x: 0, y: 0, z: 0 }, 0);
   }, [selected, flyTo]);
 
   // The 3D view loads after the data, so wait for it to appear before placing the camera.
@@ -124,50 +167,232 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
     window.history.replaceState(null, "", url);
   }, [selected]);
 
-  // Scene: soft fog for depth, and a faint ring through each orbit of chapters.
+  // Scene: night sky, stars, glowing orbit rings, bloom and slow drift.
   useEffect(() => {
-    if (!fg.current || !graph) return;
-    const scene = fg.current.scene();
-    scene.fog = new THREE.Fog(dark ? "#0b0a14" : "#f6f1e7", 900, 2600);
-    const old = scene.getObjectByName("orbits");
-    if (old) scene.remove(old);
-    const group = new THREE.Group();
-    group.name = "orbits";
-    for (const y of [190, 0, -190]) {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(420, 0.6, 6, 160),
-        new THREE.MeshBasicMaterial({ color: dark ? "#3a3560" : "#d9cdb5", transparent: true, opacity: 0.7 }),
+    const f = fg.current;
+    if (!f || !graph || !mounted) return;
+    const scene = f.scene();
+    scene.fog = new THREE.Fog(BG, 1300, 3600);
+    // an opaque background, so the glow pass never leaves see-through pixels that brighten the sky
+    scene.background = new THREE.Color(BG);
+    scene.getObjectByName("sky")?.removeFromParent();
+    const sky = new THREE.Group();
+    sky.name = "sky";
+
+    // orbit rings: a crisp line and a wide faint glow around it
+    const ring = (radius: number, y: number, color: string, tube: number, opacity: number) => {
+      const m = new THREE.Mesh(
+        new THREE.TorusGeometry(radius, tube, 16, 512),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }),
       );
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = y;
-      group.add(ring);
+      m.rotation.x = Math.PI / 2;
+      m.position.y = y;
+      sky.add(m);
+    };
+    for (const y of [190, 0, -190]) {
+      ring(420, y, "#7c74d6", 0.45, 0.75);
+      ring(420, y, "#5a52b8", 2.6, 0.045);
     }
-    scene.add(group);
-  }, [graph, dark, mounted]);
+    ring(150, 0, "#c6a66b", 0.35, 0.55);
+    ring(150, 0, "#c6a66b", 1.8, 0.035);
+
+    // stars on a far shell, some warm, some cool
+    const count = 2600;
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const palette = [new THREE.Color("#ffffff"), new THREE.Color("#ffe3b0"), new THREE.Color("#b9c6ff")];
+    for (let i = 0; i < count; i++) {
+      const u = rnd() * 2 - 1;
+      const t = rnd() * Math.PI * 2;
+      const r = 1900 + rnd() * 1700;
+      const q = Math.sqrt(1 - u * u);
+      pos.set([r * q * Math.cos(t), r * u, r * q * Math.sin(t)], i * 3);
+      const c = palette[Math.floor(rnd() * 3)];
+      const b = 0.2 + rnd() * 0.45;
+      col.set([c.r * b, c.g * b, c.b * b], i * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    const stars = new THREE.Points(geo, new THREE.PointsMaterial({ size: 4.5, map: halo(), vertexColors: true, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    stars.name = "stars";
+    sky.add(stars);
+
+    // a soft golden aura behind Śrī Kṛṣṇa and faint nebulae far away
+    const glow = (color: string, scale: number, opacity: number, at: [number, number, number]) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo(), color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      sp.scale.set(scale, scale, 1);
+      sp.position.set(...at);
+      sky.add(sp);
+    };
+    glow("#f2b84b", 380, 0.12, [0, 0, 0]);
+    scene.add(sky);
+
+    // bloom: everything bright glows softly
+    const composer = f.postProcessingComposer();
+    const narrow = sizeRef.current.w < 700;
+    const bloom = new UnrealBloomPass(new THREE.Vector2(sizeRef.current.w, sizeRef.current.h), narrow ? 0.65 : 0.8, 0.5, 0.42);
+    // the output pass turns the linear result back into screen colours, so the night stays dark
+    const output = new OutputPass();
+    composer.addPass(bloom);
+    composer.addPass(output);
+
+    // slow drift until the reader takes over
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const controls = f.controls() as any;
+    if (controls) {
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.autoRotate = !reduceMotion.current;
+      controls.autoRotateSpeed = 0.35;
+      const stop = () => (controls.autoRotate = false);
+      controls.addEventListener?.("start", stop);
+    }
+    return () => {
+      composer.removePass(bloom);
+      composer.removePass(output);
+      bloom.dispose();
+      output.dispose();
+      sky.removeFromParent();
+    };
+  }, [graph, mounted]);
+
+  useEffect(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const controls = fg.current?.controls() as any;
+    if (controls && selected) controls.autoRotate = false;
+  }, [selected]);
+
+  // Labels: HTML, placed every frame in screen space; a label that would touch one already placed is skipped.
+  const candidates = useMemo(() => {
+    if (!graph) return [];
+    return graph.nodes
+      .filter((n) => !hiddenKinds.has(n.kind))
+      .filter((n) => (n.kind !== "verse" ? !lit || lit.has(n.id) || ["core", "section", "chapter"].includes(n.kind) : !!lit?.has(n.id) && (lit.size < 60 || n.id === focus)))
+      .map((n) => {
+        const L = LABEL[n.kind];
+        const isFocus = n.id === focus;
+        const near = !!lit?.has(n.id);
+        return { id: n.id, text: labelText(n), pos: n.pos, kind: n.kind, pri: isFocus ? -2 : near ? L.pri - 1 : L.pri, px: isFocus ? L.px + 2 : L.px, weight: isFocus ? 700 : L.weight, gap: L.gap, dim: !!lit && !near };
+      });
+  }, [graph, hiddenKinds, lit, focus]);
+  const candRef = useRef(candidates);
+  candRef.current = candidates;
+
+  useEffect(() => {
+    if (!mounted) return;
+    const layer = labelLayer.current;
+    if (!layer) return;
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    const widths = new Map<string, number>();
+    const measure = (text: string, px: number, weight: number) => {
+      const k = `${weight}|${px}|${text}`;
+      let w = widths.get(k);
+      if (w == null) {
+        ctx.font = `${weight} ${px}px 'Noto Sans Variable', sans-serif`;
+        w = ctx.measureText(text).width;
+        widths.set(k, w);
+      }
+      return w;
+    };
+    const pool: HTMLDivElement[] = [];
+    const v = new THREE.Vector3();
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const f = fg.current;
+      if (!f) return;
+      const cam = f.camera();
+      const { w, h } = sizeRef.current;
+      const max = w < 700 ? 28 : 70;
+      const items: { c: (typeof candidates)[number]; x: number; y: number; z: number }[] = [];
+      for (const c of candRef.current) {
+        v.set(c.pos[0], c.pos[1], c.pos[2]).project(cam);
+        if (v.z > 1 || v.z < -1) continue;
+        const x = ((v.x + 1) / 2) * w;
+        const y = ((1 - v.y) / 2) * h;
+        if (x < -40 || x > w + 40 || y < -20 || y > h + 20) continue;
+        items.push({ c, x, y, z: v.z });
+      }
+      items.sort((a, b) => a.c.pri - b.c.pri || a.z - b.z);
+      const boxes: number[] = [];
+      // keep labels out from under the legend, the details panel and the hint
+      const host = layer.getBoundingClientRect();
+      layer.parentElement?.parentElement?.querySelectorAll<HTMLElement>(".cosmos-legend, .node-panel, .cosmos-hint").forEach((el) => {
+        const r = el.getBoundingClientRect();
+        boxes.push(r.left - host.left, r.top - host.top, r.right - host.left, r.bottom - host.top);
+      });
+      let used = 0;
+      for (const it of items) {
+        if (used >= max) break;
+        const tw = measure(it.c.text, it.c.px, it.c.weight) + 8;
+        const th = it.c.px * 1.45;
+        const left = it.x - tw / 2;
+        const top = it.y - it.c.gap - th;
+        if (left < 2 || left + tw > w - 2 || top < 2) continue;
+        let clash = false;
+        for (let i = 0; i < boxes.length; i += 4) {
+          if (left < boxes[i + 2] + 3 && left + tw + 3 > boxes[i] && top < boxes[i + 3] + 2 && top + th + 2 > boxes[i + 1]) {
+            clash = true;
+            break;
+          }
+        }
+        if (clash) continue;
+        boxes.push(left, top, left + tw, top + th);
+        let el = pool[used];
+        if (!el) {
+          el = document.createElement("div");
+          el.className = "cosmos-label";
+          layer.appendChild(el);
+          pool.push(el);
+        }
+        if (el.textContent !== it.c.text) el.textContent = it.c.text;
+        const cls = `cosmos-label k-${it.c.kind}${it.c.dim ? " is-dim" : ""}${it.c.pri === -2 ? " is-focus" : ""}`;
+        if (el.className !== cls) el.className = cls;
+        el.style.font = `${it.c.weight} ${it.c.px}px 'Noto Sans Variable', 'Noto Sans Devanagari Variable', sans-serif`;
+        el.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+        el.style.display = "block";
+        used++;
+      }
+      for (let i = used; i < pool.length; i++) pool[i].style.display = "none";
+    };
+    tick();
+    return () => {
+      cancelAnimationFrame(raf);
+      pool.forEach((el) => el.remove());
+    };
+  }, [mounted]);
 
   const nodeObject = useCallback(
     (raw: N) => {
       const n = raw as N & GNode;
       const info = KIND_INFO[n.kind];
       const dim = lit && !lit.has(n.id);
+      const isVerse = n.kind === "verse";
       const group = new THREE.Group();
       const sphere = new THREE.Mesh(
-        new THREE.SphereGeometry(info.size, n.kind === "verse" ? 6 : 16, n.kind === "verse" ? 6 : 12),
-        new THREE.MeshLambertMaterial({ color: info.color, transparent: true, opacity: dim ? 0.12 : n.kind === "verse" ? 0.85 : 1, emissive: info.color, emissiveIntensity: n.kind === "core" ? 0.8 : 0.25 }),
+        sphereGeometry(info.size, isVerse ? 12 : n.kind === "core" ? 48 : 32),
+        new THREE.MeshPhongMaterial({
+          color: info.color,
+          emissive: info.color,
+          emissiveIntensity: n.kind === "core" ? 0.9 : isVerse ? 0.35 : 0.45,
+          shininess: 40,
+          transparent: true,
+          opacity: dim ? 0.035 : isVerse ? 0.9 : 1,
+        }),
       );
       group.add(sphere);
-      const showLabel = n.kind !== "verse" || (lit?.has(n.id) && (n.id === focus || (lit?.size ?? 0) < 40));
-      if (showLabel && !dim) {
-        const text = n.kind === "chapter" ? `${n.n}. ${n.sub}` : n.kind === "question" ? n.label : n.label;
-        const label = new SpriteText(text, n.kind === "verse" ? 3.2 : n.kind === "core" || n.kind === "section" ? 7 : 4.2, dark ? "#efe9dc" : "#2a241b");
-        label.fontFace = "'Noto Sans Variable', 'Noto Sans Devanagari Variable', sans-serif";
-        const obj = label as unknown as THREE.Object3D;
-        obj.position.y = n.kind === "section" ? 12 : info.size + (n.kind === "verse" ? 3 : 6);
-        group.add(obj);
+      if ((!isVerse || n.id === focus) && !dim) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo(), color: info.color, transparent: true, opacity: dim ? 0.05 : n.id === focus ? 0.75 : 0.42, depthWrite: false, blending: THREE.AdditiveBlending }));
+        const k = n.kind === "core" ? 7 : isVerse ? 9 : 4.2;
+        sp.scale.set(info.size * k, info.size * k, 1);
+        group.add(sp);
       }
       return group;
     },
-    [lit, focus, dark],
+    [lit, focus],
   );
 
   const linkVisible = useCallback(
@@ -192,13 +417,15 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
     <div className="cosmos">
       <div className="cosmos-canvas" ref={wrap}>
         {!graph && <p className="cosmos-loading">Opening the cosmos…</p>}
+        <div className="cosmos-labels" ref={labelLayer} aria-hidden="true" />
         {graph && (
           <ForceGraph3D
             ref={fg}
             width={size.w}
             height={size.h}
             graphData={data}
-            backgroundColor={dark ? "#0b0a14" : "#f6f1e7"}
+            backgroundColor={BG}
+            controlType="orbit"
             showNavInfo={false}
             enableNodeDrag={false}
             cooldownTicks={0}
@@ -209,11 +436,15 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
             linkVisibility={linkVisible}
             linkColor={(l: L) => {
               const on = focus && (endId(l.source) === focus || endId(l.target) === focus);
-              if (on) return dark ? "#f4d08a" : "#a05a10";
-              return dark ? "rgba(180,170,220,0.18)" : "rgba(90,70,40,0.18)";
+              if (on) return GOLD;
+              return focus ? "rgba(120,130,210,0.08)" : "rgba(130,140,235,0.28)";
             }}
-            linkWidth={(l: L) => (focus && (endId(l.source) === focus || endId(l.target) === focus) ? 1.4 : 0)}
-            linkOpacity={0.5}
+            linkWidth={0}
+            linkOpacity={0.55}
+            linkDirectionalParticles={(l: L) => (focus && (endId(l.source) === focus || endId(l.target) === focus) ? 2 : 0)}
+            linkDirectionalParticleWidth={1.8}
+            linkDirectionalParticleSpeed={0.005}
+            linkDirectionalParticleColor={() => GOLD}
             onNodeHover={(n: N | null) => setHover(n ? (n.id as string) : null)}
             onNodeClick={(n: N) => {
               setSelected(n.id as string);
@@ -250,7 +481,7 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
           <span className="dot dot-line" />
           Word-match links
         </label>
-        <button type="button" className="legend-reset" onClick={() => { setSelected(null); fg.current?.cameraPosition({ x: 0, y: 380, z: 1050 }, { x: 0, y: 0, z: 0 }, 800); }}>
+        <button type="button" className="legend-reset" onClick={() => { setSelected(null); fg.current?.cameraPosition(home(), { x: 0, y: 0, z: 0 }, 800); }}>
           Reset view
         </button>
       </details>
@@ -271,6 +502,13 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
     </div>
   );
 }
+
+/** Opening view: the whole cosmos, a little from above; farther back on tall, narrow screens. */
+const home = () => {
+  const aspect = typeof window !== "undefined" ? window.innerWidth / Math.max(1, window.innerHeight) : 1.6;
+  const k = aspect < 0.8 ? 1.45 : aspect < 1.2 ? 1.2 : 1;
+  return { x: 0, y: 360 * k, z: 1080 * k };
+};
 
 const isNarrow = () => typeof window !== "undefined" && window.innerWidth < 700;
 

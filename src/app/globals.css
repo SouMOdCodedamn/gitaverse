@@ -121,16 +121,25 @@ button.primary:disabled { opacity: 0.5; cursor: default; }
 
 /* ── cosmos ─────────────────────────────────────────────────────────────── */
 main:has(.cosmos) { max-width: none; padding: 0; }
-.cosmos { position: relative; height: calc(100dvh - var(--header-h, 4.5rem)); min-height: 420px; overflow: hidden; background: #0b0a14; }
-@media (prefers-color-scheme: light) { .cosmos { background: #f6f1e7; } }
+.cosmos { position: relative; height: calc(100dvh - var(--header-h, 4.5rem)); min-height: 420px; overflow: hidden; background: #070a18; color: var(--fg);
+  /* the cosmos is always a night sky, so its panels use the dark palette in both themes */
+  --bg: #0e1222; --fg: #ece6da; --muted: #a7a1b8; --line: #262b44; --accent: #e8b96a; --seg-bg: #161a2e; }
+.cosmos-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.cosmos-label { position: absolute; left: 0; top: 0; padding: 0 4px; white-space: nowrap; color: #efe7d6; letter-spacing: 0.01em; text-shadow: 0 0 6px rgba(4,6,16,0.95), 0 0 2px rgba(4,6,16,0.95); will-change: transform; }
+.cosmos-label.k-core { color: #ffe1a1; text-shadow: 0 0 12px rgba(242,184,75,0.7), 0 0 3px rgba(4,6,16,0.9); }
+.cosmos-label.k-section { color: #b9c4ff; text-transform: uppercase; letter-spacing: 0.08em; }
+.cosmos-label.k-chapter { color: #ffc98f; }
+.cosmos-label.k-domain { color: #dcc6ff; }
+.cosmos-label.is-dim { opacity: 0.45; }
+.cosmos-label.is-focus { color: #fff3d6; }
 .cosmos-canvas { position: absolute; inset: 0; }
 .cosmos-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); margin: 0; }
-.cosmos-legend { position: absolute; left: 0.75rem; top: 0.75rem; display: grid; gap: 0.2rem; padding: 0.6rem 0.75rem; border-radius: 0.6rem; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(6px); font-size: 0.82rem; max-height: calc(100% - 1.5rem); overflow: auto; }
+.cosmos-legend { z-index: 2; position: absolute; left: 0.75rem; top: 0.75rem; display: grid; gap: 0.2rem; padding: 0.6rem 0.75rem; border-radius: 0.6rem; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(6px); font-size: 0.82rem; max-height: calc(100% - 1.5rem); overflow: auto; }
 .legend-item { display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
 .dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; flex: none; }
 .dot-line { height: 2px; border-radius: 0; background: var(--muted); }
 .legend-reset { margin-top: 0.3rem; font: inherit; font-size: 0.8rem; background: none; border: 1px solid var(--line); border-radius: 0.4rem; color: var(--fg); cursor: pointer; padding: 0.2rem 0.4rem; }
-.node-panel { position: absolute; right: 0.75rem; top: 0.75rem; bottom: 0.75rem; width: min(24rem, calc(100% - 1.5rem)); overflow: auto; padding: 1rem 1.1rem; border-radius: 0.8rem; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(8px); box-shadow: 0 6px 30px rgba(0,0,0,0.25); }
+.node-panel { z-index: 3; position: absolute; right: 0.75rem; top: 0.75rem; bottom: 0.75rem; width: min(24rem, calc(100% - 1.5rem)); overflow: auto; padding: 1rem 1.1rem; border-radius: 0.8rem; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(8px); box-shadow: 0 6px 30px rgba(0,0,0,0.25); }
 .node-panel h2 { margin: 0.1rem 0 0.5rem; font-size: 1.2rem; }
 .panel-kind { margin: 0; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
 .panel-translation { font-weight: 600; }
@@ -148,7 +157,7 @@ main:has(.cosmos) { max-width: none; padding: 0; }
 .cosmos-legend summary { cursor: pointer; font-weight: 600; color: var(--muted); list-style: none; }
 .cosmos-legend summary::-webkit-details-marker { display: none; }
 .cosmos-legend[open] summary { margin-bottom: 0.3rem; }
-.cosmos-hint { position: absolute; left: 50%; bottom: 0.75rem; transform: translateX(-50%); font-size: 0.8rem; color: var(--muted); background: color-mix(in srgb, var(--bg) 80%, transparent); padding: 0.25rem 0.7rem; border-radius: 999px; pointer-events: none; }
+.cosmos-hint { z-index: 2; position: absolute; left: 50%; bottom: 0.75rem; transform: translateX(-50%); font-size: 0.8rem; color: var(--muted); background: color-mix(in srgb, var(--bg) 80%, transparent); padding: 0.25rem 0.7rem; border-radius: 999px; pointer-events: none; }
 
 /* Inputs and buttons use the same faces as the page. */
 button, input, select, textarea { font-family: var(--sans); }
