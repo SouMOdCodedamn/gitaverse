@@ -23,7 +23,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { forceSimulation, forceLink, forceManyBody } from "d3-force-3d";
-import { CONCEPTS, CORE_VERSES, DOMAINS, PLACEMENT, SECTIONS, SITUATIONS, SPEAKERS, SPEAKER_OVERRIDES, TRUTHS } from "./ontology.mjs";
+import { CONCEPTS, CORE_VERSES, DOMAINS, HINDI, PLACEMENT, SECTIONS, SITUATIONS, SPEAKERS, SPEAKER_OVERRIDES, TRUTHS } from "./ontology.mjs";
 import { EVIDENCE, RELATIONS, checkQuote, excerpt } from "./evidence.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -256,6 +256,30 @@ if (errors.length) {
   console.error(`Graph check failed with ${errors.length} problem(s). Nothing was written.\n`);
   for (const e of errors.slice(0, 50)) console.error(`  • ${e}`);
   process.exit(1);
+}
+
+// ── Hindi names (Devanagari) ──────────────────────────────────────────────────
+// Chapter titles come from the Hindi edition; the editorial layer from HINDI in ontology.mjs.
+const hiIndex = await readJson(join(dataDir, "hi", "index.json")).catch(() => null);
+if (!hiIndex) fail("no Hindi content (run: node scripts/build-content.mjs --lang hi)");
+for (const n of nodes.values()) {
+  if (n.kind === "verse") continue;
+  if (n.kind === "chapter") {
+    const c = hiIndex?.chapters.find((x) => x.n === n.n);
+    if (c) Object.assign(n, { labelHi: `अध्याय ${n.n}`, subHi: c.title });
+    else fail(`no Hindi title for ${n.id}`);
+    continue;
+  }
+  if (n.kind === "question") {
+    Object.assign(n, { labelHi: n.label.replace("Arjuna asks", "अर्जुन का प्रश्न") });
+    continue;
+  }
+  const h = HINDI[n.id];
+  if (!h) {
+    fail(`no Hindi name for ${n.id}`);
+    continue;
+  }
+  Object.assign(n, { labelHi: h.label, ...(h.sub ? { subHi: h.sub } : {}), ...(h.words ? { wordsHi: h.words } : {}) });
 }
 
 // ── layout: three orbits around the heart ─────────────────────────────────────

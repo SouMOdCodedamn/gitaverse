@@ -140,3 +140,40 @@ function ranked(score: Map<string, number>, byId: Map<string, GNode>, n: number)
 
 export const isTopic = (n: GNode) => TOPIC.has(n.kind);
 export type { LinkType };
+
+// Hindi names of the groups above (the English titles stay the keys).
+const TITLE_HI: Record<string, string> = {
+  "Called the heart of the Gītā": "गीता का हृदय कहा गया",
+  "Spoken by": "वक्ता",
+  "Answers Arjuna's question": "अर्जुन के प्रश्न का उत्तर",
+  "Asked in": "प्रश्न इन श्लोकों में",
+  "Comes after": "इससे पहले",
+  "Pointed to from": "यहाँ से संकेत किया गया",
+  "Taught in these verses": "इन श्लोकों में शिक्षा",
+  "Verses that help": "सहायक श्लोक",
+  "Also touched on in": "इनमें भी उल्लेख",
+  "In chapter": "अध्याय",
+  "In domain": "तत्त्व",
+  "Part of": "भाग",
+  "Comes next": "इसके बाद",
+  "Raises Arjuna's question": "अर्जुन का प्रश्न उठाता है",
+  "Answered in": "उत्तर इनमें",
+  "Teaches": "शिक्षा",
+  "Helps with": "सहायक",
+  "Points to": "संकेत करता है",
+  "Touches on": "उल्लेख करता है",
+  "Spoke these verses": "ये श्लोक कहे",
+  "The heart verses": "हृदय-श्लोक",
+  "Chapters": "अध्याय",
+  "Verses": "श्लोक",
+  "Topics in this domain": "इस तत्त्व के विषय",
+  "Related teachings and situations": "सम्बन्धित शिक्षाएँ और परिस्थितियाँ",
+  "Arjuna's questions these verses answer": "अर्जुन के प्रश्न जिनका उत्तर ये श्लोक देते हैं",
+  "Key verses of its topics": "इसके विषयों के मुख्य श्लोक",
+  "What the answer teaches": "उत्तर की शिक्षा",
+  "Previous chapter": "पिछला अध्याय",
+  "Next chapter": "अगला अध्याय",
+  "Main teachings of this chapter": "इस अध्याय की मुख्य शिक्षाएँ",
+  "Arjuna's questions here": "यहाँ अर्जुन के प्रश्न",
+};
+export const groupTitle = (title: string, lang: "en" | "hi") => (lang === "hi" ? (TITLE_HI[title] ?? title) : title);

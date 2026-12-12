@@ -5,6 +5,7 @@ import "@fontsource-variable/noto-sans-devanagari";
 import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
 
 export const metadata: Metadata = {
   title: { default: "GītāVerse · Bhagavad-gītā As It Is", template: "%s · GītāVerse" },
@@ -31,20 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SiteHeader />
         <main>{children}</main>
         <ServiceWorker />
-        <footer className="site-footer">
-          <p className="offering">
-            <span className="offering-mark" aria-hidden="true">❀</span>
-            Offered with love and gratitude at the lotus feet of His Divine Grace A.C. Bhaktivedanta Swami Śrīla Prabhupāda,
-            Founder-Ācārya of the International Society for Krishna Consciousness.
-          </p>
-          <p>
-            Every verse, translation and purport here is from his <i>Bhagavad-gītā As It Is</i> (original 1972 edition), received through{" "}
-            <a href="https://vedabase.cc/bg/" rel="noopener">
-              vedabase.cc
-            </a>{" "}
-            and kept exactly as he gave it. May this small service help sincere souls come closer to Śrī Kṛṣṇa.
-          </p>
-        </footer>
+        <SiteFooter />
       </body>
     </html>
   );

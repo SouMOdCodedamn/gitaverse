@@ -12,7 +12,9 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { ForceGraphMethods, LinkObject, NodeObject } from "react-force-graph-3d";
 import { useGraph } from "@/lib/useData";
-import { KIND_INFO, endId, type GLink, type GNode, type LinkType, type NodeKind } from "@/lib/graph";
+import { type Lang } from "@/lib/i18n";
+import { useT } from "@/lib/i18n-client";
+import { KIND_INFO, endId, kindLabel, type GLink, type GNode, type LinkType, type NodeKind } from "@/lib/graph";
 import { NodePanel } from "./NodePanel";
 
 // next/dynamic drops the library's generic props, so the wrapper is typed loosely; the callbacks below are typed.
@@ -41,7 +43,8 @@ const LABEL: Record<NodeKind, { pri: number; px: number; weight: number; gap: nu
 };
 const MAX_CHARS = 30;
 const clip = (t: string) => (t.length > MAX_CHARS ? `${t.slice(0, MAX_CHARS - 1).trimEnd()}…` : t);
-const labelText = (n: GNode) => clip(n.kind === "chapter" ? `${n.n}. ${n.sub}` : n.kind === "speaker" ? `${n.label} (speaker)` : n.label);
+const labelText = (n: GNode, lang: Lang) =>
+  clip(n.kind === "chapter" ? `${n.n}. ${n.sub}` : n.kind === "speaker" ? `${n.label} (${lang === "hi" ? "वक्ता" : "speaker"})` : n.label);
 
 // Shared three.js resources, made once.
 let haloTexture: THREE.Texture | null = null;
@@ -80,6 +83,7 @@ function useSize(ref: React.RefObject<HTMLDivElement | null>) {
 
 export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
   const { data: graph, error } = useGraph();
+  const { lang, t } = useT();
   const wrap = useRef<HTMLDivElement>(null);
   const fg = useRef<ForceGraphMethods<N, L> | undefined>(undefined);
   const size = useSize(wrap);
@@ -275,9 +279,9 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
         const L = LABEL[n.kind];
         const isFocus = n.id === focus;
         const near = !!lit?.has(n.id);
-        return { id: n.id, text: labelText(n), pos: n.pos, kind: n.kind, pri: isFocus ? -2 : near ? L.pri - 1 : L.pri, px: isFocus ? L.px + 2 : L.px, weight: isFocus ? 700 : L.weight, gap: L.gap, dim: !!lit && !near };
+        return { id: n.id, text: labelText(n, lang), pos: n.pos, kind: n.kind, pri: isFocus ? -2 : near ? L.pri - 1 : L.pri, px: isFocus ? L.px + 2 : L.px, weight: isFocus ? 700 : L.weight, gap: L.gap, dim: !!lit && !near };
       });
-  }, [graph, hiddenKinds, lit, focus]);
+  }, [graph, hiddenKinds, lit, focus, lang]);
   const candRef = useRef(candidates);
   candRef.current = candidates;
 
@@ -291,7 +295,7 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
       const k = `${weight}|${px}|${text}`;
       let w = widths.get(k);
       if (w == null) {
-        ctx.font = `${weight} ${px}px 'Noto Sans Variable', sans-serif`;
+        ctx.font = `${weight} ${px}px 'Noto Sans Variable', 'Noto Sans Devanagari Variable', sans-serif`;
         w = ctx.measureText(text).width;
         widths.set(k, w);
       }
@@ -416,7 +420,7 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
   return (
     <div className="cosmos">
       <div className="cosmos-canvas" ref={wrap}>
-        {!graph && <p className="cosmos-loading">Opening the cosmos…</p>}
+        {!graph && <p className="cosmos-loading">{t("openingCosmos")}</p>}
         <div className="cosmos-labels" ref={labelLayer} aria-hidden="true" />
         {graph && (
           <ForceGraph3D
@@ -457,7 +461,7 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
       </div>
 
       <details className="cosmos-legend" open={!isNarrow()}>
-        <summary>Legend</summary>
+        <summary>{t("legend")}</summary>
         {ALL_KINDS.map((k) => (
           <label key={k} className="legend-item">
             <input
@@ -473,20 +477,20 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
               }
             />
             <span className="dot" style={{ background: KIND_INFO[k].color }} />
-            {KIND_INFO[k].label}
+            {kindLabel(k, lang)}
           </label>
         ))}
         <label className="legend-item">
           <input type="checkbox" checked={showWeak} onChange={() => setShowWeak((v) => !v)} />
           <span className="dot dot-line" />
-          Word-match links
+          {t("wordLinks")}
         </label>
         <button type="button" className="legend-reset" onClick={() => { setSelected(null); fg.current?.cameraPosition(home(), { x: 0, y: 0, z: 0 }, 800); }}>
-          Reset view
+          {t("resetView")}
         </button>
       </details>
 
-      {graph && !selectedNode && <p className="cosmos-hint">Drag to turn · scroll or pinch to zoom · tap a point</p>}
+      {graph && !selectedNode && <p className="cosmos-hint">{t("cosmosHint")}</p>}
 
       {graph && selectedNode && (
         <NodePanel

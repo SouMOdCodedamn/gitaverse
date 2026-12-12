@@ -8,7 +8,7 @@
     "dev": "next dev",
     "build": "next build && node scripts/postbuild-sw.mjs",
     "content:fetch": "node scripts/fetch-vedabase.mjs",
-    "content:build": "node scripts/build-content.mjs && node scripts/build-graph.mjs",
+    "content:build": "node scripts/build-content.mjs && node scripts/build-content.mjs --lang hi && node scripts/build-graph.mjs",
     "content": "node scripts/fetch-vedabase.mjs && node scripts/build-content.mjs && node scripts/build-graph.mjs",
     "typecheck": "tsc --noEmit",
     "graph": "node scripts/build-graph.mjs",

@@ -33,7 +33,7 @@ Rules:
 - Be warm, humble and brief: 120 to 200 words.
 - End by inviting the reader to read Śrīla Prabhupāda's full purports to the cited verses.`;
 
-export async function askAi(settings: AiSettings, context: string, signal?: AbortSignal): Promise<string> {
+export async function askAi(settings: AiSettings, context: string, signal?: AbortSignal, lang: "en" | "hi" = "en"): Promise<string> {
   const p = PROVIDERS.find((x) => x.id === settings.provider);
   if (!p) throw new Error("Unknown provider");
   const res = await fetch(`${p.baseUrl}/chat/completions`, {
@@ -43,7 +43,7 @@ export async function askAi(settings: AiSettings, context: string, signal?: Abor
     body: JSON.stringify({
       model: settings.model || p.defaultModel,
       messages: [
-        { role: "system", content: SYSTEM },
+        { role: "system", content: lang === "hi" ? `${SYSTEM}\n- Write the whole answer in Hindi, in Devanagari script only, using the Hindi translations given. Still cite verses exactly as [Bg. 2.47].` : SYSTEM },
         { role: "user", content: context },
       ],
       temperature: 0.3,

@@ -9,21 +9,15 @@ import { Markdown } from "@/components/Markdown";
 import { askAi, loadAi, PROVIDERS, saveAi, type AiSettings } from "@/lib/ai";
 import { useBook, useGraph } from "@/lib/useData";
 import { KIND_INFO } from "@/lib/graph";
-
-const EXAMPLES = [
-  "I feel anxious about my exams",
-  "How do I control my mind?",
-  "Someone I love has passed away",
-  "What is the goal of life?",
-  "I keep getting angry",
-  "What happens at death?",
-];
+import { verseRef } from "@/lib/i18n";
+import { useT } from "@/lib/i18n-client";
 
 export function AskView() {
   const params = useSearchParams();
+  const { lang, t, href } = useT();
   const { data: book, error: e1 } = useBook();
   const { data: graph, error: e2 } = useGraph();
-  const engine = useMemo(() => (book && graph ? createEngine(book, graph) : null), [book, graph]);
+  const engine = useMemo(() => (book && graph ? createEngine(book, graph, lang) : null), [book, graph, lang]);
   const [q, setQ] = useState(params.get("q") ?? "");
   const [result, setResult] = useState<AskResult | null>(null);
   const [ai, setAi] = useState<AiSettings | null>(null);
@@ -69,14 +63,14 @@ export function AskView() {
     let found: VerseHit[] = [];
     try {
       if (!r.crisis && own.length) {
-        const search = await loadPurportSearch();
+        const search = await loadPurportSearch(lang);
         const have = new Set(r.verses.map((h) => h.verse.id));
         found = search
           .search(own.join(" "), 12, own.length > 1 ? "AND" : "OR")
           .concat(own.length > 1 ? search.search(own.join(" "), 12, "OR") : [])
           .filter((h, i, arr) => !have.has(h.id) && verseIndex.has(h.id) && arr.findIndex((x) => x.id === h.id) === i)
           .slice(0, 3)
-          .map((h) => ({ verse: verseIndex.get(h.id)!, score: h.score, reasons: [`The purport speaks of ${own.slice(0, 3).join(", ")}`] }));
+          .map((h) => ({ verse: verseIndex.get(h.id)!, score: h.score, reasons: [t("purportSpeaksOf", { w: own.slice(0, 3).join(", ") })] }));
       }
     } catch {
       // purport search is a bonus; the verses found already still stand
@@ -84,7 +78,7 @@ export function AskView() {
     if (id !== runId.current) return;
     setExtra(found);
     const shown = [...r.verses, ...found];
-    const details = await Promise.all(shown.map((h) => loadVerseDetails(h.verse.id).catch(() => null)));
+    const details = await Promise.all(shown.map((h) => loadVerseDetails(h.verse.id, lang).catch(() => null)));
     if (id !== runId.current) return;
     const q: Record<string, Quote[]> = {};
     const p: Record<string, string | null> = {};
@@ -107,9 +101,9 @@ export function AskView() {
     abort.current = ctl;
     setAiBusy(true);
     try {
-      const text = await askAi(settings, aiContext(r, q), ctl.signal);
+      const text = await askAi(settings, aiContext(r, q), ctl.signal, lang);
       if (citationsAreValid(text, r)) setAiText(text);
-      else setAiNote("The AI answer cited verses outside the ones found, so it is not shown. The verses below are the answer.");
+      else setAiNote(t("aiBadCitations"));
     } catch (err) {
       if ((err as Error).name !== "AbortError") setAiNote((err as Error).message);
     } finally {
@@ -128,11 +122,8 @@ export function AskView() {
 
   return (
     <div className="ask">
-      <h1>Ask the Gītā</h1>
-      <p className="muted">
-        Write a question or what is on your heart. The answer is made of Śrīla Prabhupāda&apos;s own translations, found through the
-        teachings and life situations in the cosmos, with the sentences of his purports that speak most directly to your words.
-      </p>
+      <h1>{t("askTitle")}</h1>
+      <p className="muted">{t("askIntro")}</p>
 
       <form
         className="ask-form"
@@ -141,13 +132,13 @@ export function AskView() {
           run(q);
         }}
       >
-        <textarea value={q} onChange={(e) => setQ(e.target.value)} rows={3} placeholder="e.g. How can I stay peaceful when things go wrong?" aria-label="Your question" />
+        <textarea value={q} onChange={(e) => setQ(e.target.value)} rows={3} placeholder={t("askPlaceholder")} aria-label={t("askQuestion")} />
         <div className="ask-actions">
           <button type="submit" className="primary" disabled={!engine || !q.trim()}>
-            {engine ? "Ask" : "Loading…"}
+            {engine ? t("ask") : t("loading")}
           </button>
           <button type="button" className="link-button" onClick={() => setShowSettings((v) => !v)}>
-            {ai ? "AI wording: on" : "AI wording: off"}
+            {ai ? t("aiOn") : t("aiOff")}
           </button>
         </div>
       </form>
@@ -156,7 +147,7 @@ export function AskView() {
 
       {!result && (
         <div className="chip-row">
-          {EXAMPLES.map((x) => (
+          {t("examples").split("|").map((x) => (
             <button key={x} type="button" className="chip" onClick={() => { setQ(x); run(x); }}>
               {x}
             </button>
@@ -166,9 +157,8 @@ export function AskView() {
 
       {result?.crisis && (
         <div className="notice crisis" role="alert">
-          <b>You don&apos;t have to carry this alone.</b> If you are thinking of harming yourself, please talk to someone now. In India call
-          Tele-MANAS on <a href="tel:14416">14416</a> (free, 24 hours). Elsewhere, find a helpline at{" "}
-          <a href="https://findahelpline.com" rel="noopener">findahelpline.com</a>. Please also reach out to a devotee, friend or family member you trust.
+          <b>{t("crisisTitle")}</b> {t("crisisBody")} <a href="tel:14416">14416</a> {t("crisisFree")}{" "}
+          <a href="https://findahelpline.com" rel="noopener">findahelpline.com</a>. {t("crisisEnd")}
         </div>
       )}
 
@@ -177,24 +167,24 @@ export function AskView() {
           {result.ideas.length > 0 && (
             <p className="ask-ideas">
               {result.ideas.map(({ node }) => (
-                <Link key={node.id} href={`/lineage/?node=${encodeURIComponent(node.id)}`} className="idea-tag" style={{ borderColor: KIND_INFO[node.kind].color }}>
+                <Link key={node.id} href={`${href("/lineage/")}?node=${encodeURIComponent(node.id)}`} className="idea-tag" style={{ borderColor: KIND_INFO[node.kind].color }}>
                   {node.label}
                 </Link>
               ))}
             </p>
           )}
 
-          {aiBusy && <p className="muted">Writing a short answer from these verses…</p>}
+          {aiBusy && <p className="muted">{t("aiWriting")}</p>}
           {aiText && (
             <div className="ai-answer">
-              <p className="ai-label">AI draft from the verses below. Please read Śrīla Prabhupāda&apos;s purports for the real explanation.</p>
+              <p className="ai-label">{t("aiLabel")}</p>
               <CitedText text={aiText} />
             </div>
           )}
           {aiNote && <p className="notice">{aiNote}</p>}
 
           {result.verses.length + extra.length === 0 ? (
-            <p>No verse matched those words. Try saying it another way, or browse the <Link href="/cosmos/">cosmos</Link>.</p>
+            <p>{t("noMatch")} <Link href={href("/cosmos/")}>{t("cosmosLink")}</Link>.</p>
           ) : (
             <ol className="hits">
               {[...result.verses, ...extra].map((h) => (
@@ -205,9 +195,9 @@ export function AskView() {
 
           {result.question && (
             <p className="ask-question">
-              Arjuna asked something similar in <Link href={`/verse/${result.question.asks?.[0]}/`}>Bg. {result.question.asks?.[0]}</Link>:{" "}
+              {t("arjunaAsked")} <Link href={href(`/verse/${result.question.asks?.[0]}/`)}>{verseRef(result.question.asks?.[0] ?? "", lang)}</Link>:{" "}
               <i>“{result.question.sub?.slice(0, 160)}{(result.question.sub?.length ?? 0) > 160 ? "…" : ""}”</i>{" "}
-              Kṛṣṇa answers from <Link href={`/verse/${result.question.answer?.[0]}/`}>Bg. {result.question.answer?.[0]}</Link>.
+              {t("krsnaAnswers")} <Link href={href(`/verse/${result.question.answer?.[0]}/`)}>{verseRef(result.question.answer?.[0] ?? "", lang)}</Link>.
             </p>
           )}
         </section>
@@ -218,28 +208,29 @@ export function AskView() {
 
 function AnswerVerse({ hit, quotes, purport, words, loading }: { hit: VerseHit; quotes?: Quote[]; purport?: string | null; words: string[]; loading: boolean }) {
   const [open, setOpen] = useState(false);
+  const { lang, t, href } = useT();
   const id = hit.verse.id;
   return (
     <li className="hit answer">
-      <Link href={`/verse/${id}/`} className="hit-ref">Bg. {id}</Link>
+      <Link href={href(`/verse/${id}/`)} className="hit-ref">{verseRef(id, lang)}</Link>
       <p className="hit-translation">{hit.verse.translation}</p>
       {quotes && quotes.length > 0 && (
         <figure className="purport-quote">
-          <figcaption>From Śrīla Prabhupāda&apos;s purport</figcaption>
+          <figcaption>{t("fromPrabhupadaPurport")}</figcaption>
           {quotes.map((q, i) => (
             <blockquote key={i}>
               <Highlighted text={q.text} words={words} />
             </blockquote>
           ))}
-          <Link href={`/verse/${id}/#purport`} className="quote-source">Bg. {id}, purport</Link>
+          <Link href={href(`/verse/${id}/`) + "#purport"} className="quote-source">{t("purportOf", { ref: verseRef(id, lang) })}</Link>
         </figure>
       )}
-      {loading && quotes === undefined && <p className="muted hit-why">Reading the purport…</p>}
+      {loading && quotes === undefined && <p className="muted hit-why">{t("readingPurport")}</p>}
       <p className="hit-why">{hit.reasons.join(" · ")}</p>
       {purport && (
         <>
           <button type="button" className="link-button" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            {open ? "Hide the full purport" : "Read the full purport"}
+            {open ? t("hideFullPurport") : t("readFullPurport")}
           </button>
           {open && (
             <section className="purport answer-purport">
@@ -279,6 +270,7 @@ function Highlighted({ text, words }: { text: string; words: string[] }) {
 }
 
 function CitedText({ text }: { text: string }) {
+  const { lang, href } = useT();
   const parts = text.split(/(\[?Bg\.?\s*\d{1,2}\.\d{1,2}(?:-\d{1,2})?\]?)/g);
   return (
     <div>
@@ -287,8 +279,8 @@ function CitedText({ text }: { text: string }) {
           {para.split(/(\[?Bg\.?\s*\d{1,2}\.\d{1,2}(?:-\d{1,2})?\]?)/g).map((p, i) => {
             const m = /Bg\.?\s*(\d{1,2})\.(\d{1,2}(?:-\d{1,2})?)/.exec(p);
             return m ? (
-              <Link key={i} href={`/verse/${m[1]}.${m[2]}/`}>
-                Bg. {m[1]}.{m[2]}
+              <Link key={i} href={href(`/verse/${m[1]}.${m[2]}/`)}>
+                {verseRef(`${m[1]}.${m[2]}`, lang)}
               </Link>
             ) : (
               <span key={i}>{p.replace(/\*\*/g, "")}</span>
@@ -306,6 +298,7 @@ function AiSettingsForm({ current, onSave }: { current: AiSettings | null; onSav
   const [key, setKey] = useState(current?.key ?? "");
   const [model, setModel] = useState(current?.model ?? "");
   const p = PROVIDERS.find((x) => x.id === provider)!;
+  const { t } = useT();
   return (
     <form
       className="ai-settings"
@@ -314,12 +307,9 @@ function AiSettingsForm({ current, onSave }: { current: AiSettings | null; onSav
         onSave(key.trim() ? { provider, key: key.trim(), model: model.trim() } : null);
       }}
     >
-      <p className="muted">
-        Optional. Ask always works without AI. With your own free API key, an AI writes a short answer using only the verses found, and any
-        answer that cites other verses is hidden. Your key stays in this browser and goes only to the service you pick.
-      </p>
+      <p className="muted">{t("aiIntro")}</p>
       <label>
-        Service
+        {t("aiService")}
         <select value={provider} onChange={(e) => setProvider(e.target.value)}>
           {PROVIDERS.map((x) => (
             <option key={x.id} value={x.id}>
@@ -329,21 +319,21 @@ function AiSettingsForm({ current, onSave }: { current: AiSettings | null; onSav
         </select>
       </label>
       <label>
-        API key{" "}
+        {t("aiKey")}{" "}
         <a href={p.keyUrl} rel="noopener" target="_blank">
-          get one
+          {t("aiGetOne")}
         </a>
-        <input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" placeholder="Paste your key" />
+        <input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" placeholder={t("aiPaste")} />
       </label>
       <label>
-        Model
+        {t("aiModel")}
         <input value={model} onChange={(e) => setModel(e.target.value)} placeholder={p.defaultModel} />
       </label>
       <div className="ask-actions">
-        <button type="submit" className="primary">Save</button>
+        <button type="submit" className="primary">{t("save")}</button>
         {current && (
           <button type="button" className="link-button" onClick={() => onSave(null)}>
-            Remove key
+            {t("removeKey")}
           </button>
         )}
       </div>

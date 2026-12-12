@@ -26,7 +26,8 @@ const lang = args.includes("--lang") ? args[args.indexOf("--lang") + 1] : "en";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const rawDir = join(root, "content", "raw", BOOK, lang);
-const outDir = join(root, "public", "data", BOOK);
+// English stays at public/data/bg/ (unchanged paths); other languages go to public/data/bg/<lang>/.
+const outDir = lang === "en" ? join(root, "public", "data", BOOK) : join(root, "public", "data", BOOK, lang);
 
 const errors = [];
 const fail = (msg) => errors.push(msg);
@@ -92,7 +93,7 @@ async function main() {
       continue;
     }
     const n = Number(node.ref.split("/")[1]);
-    const title = node.title.replace(/^Chapter \d+:\s*/, "");
+    const title = node.title.replace(/^(Chapter|अध्याय)\s*\d+:\s*/, "");
     const chapter = { n, title, verses: [] };
     for (const v of node.children) {
       const p = parseVerseRef(v.ref);
@@ -134,7 +135,8 @@ async function main() {
     if (r.ref !== v.ref) fail(`${v.ref}: file holds ${r.ref}`);
     if (!plainTranslation(r.translation)) fail(`${v.id}: empty translation`);
     if (!r.devanagari) fail(`${v.id}: no Devanagari`);
-    if (!r.verse_text) fail(`${v.id}: no transliteration`);
+    // the Hindi edition has no romanized transliteration (Devanagari only)
+    if (lang === "en" && !r.verse_text) fail(`${v.id}: no transliteration`);
     if (!r.synonyms) fail(`${v.id}: no synonyms`);
     if (r.format !== "markdown") fail(`${v.id}: unexpected format ${r.format}`);
   }
@@ -194,15 +196,42 @@ async function main() {
     process.exit(1);
   }
 
+  // ── other editions: map each entry to the English entries it overlaps ───────
+  // Joined verses can differ between editions (e.g. 1.16-18 in one, 1.16 and 1.17-18 in another).
+  let enOf = null;
+  if (lang !== "en") {
+    const en = await readJson(join(root, "public", "data", BOOK, "index.json")).catch(() => null);
+    if (!en) fail("build the English content first (public/data/bg/index.json)");
+    else {
+      enOf = new Map();
+      let differ = 0;
+      for (const v of verseEntries) {
+        const ch = en.chapters.find((c) => c.n === v.chapter);
+        const ids = (ch?.verses ?? []).filter((e) => e.from <= v.to && e.to >= v.from).map((e) => e.id);
+        if (!ids.length) fail(`${v.id}: no English entry covers it`);
+        if (ids.length !== 1 || ids[0] !== v.id) differ++;
+        enOf.set(v.id, ids);
+      }
+      console.log(`   ${differ} entries are joined differently from the English edition`);
+    }
+  }
+  if (errors.length) {
+    console.error(`Content check failed with ${errors.length} problem(s). Nothing was written.\n`);
+    for (const e of errors.slice(0, 50)) console.error(`  • ${e}`);
+    process.exit(1);
+  }
+
   // ── write ───────────────────────────────────────────────────────────────────
-  await rm(outDir, { recursive: true, force: true });
+  // Only this edition's own files are replaced (the English folder also holds the other editions).
+  await rm(join(outDir, "verse"), { recursive: true, force: true });
+  await rm(join(outDir, "front"), { recursive: true, force: true });
   await mkdir(join(outDir, "verse"), { recursive: true });
   await mkdir(join(outDir, "front"), { recursive: true });
 
   const source = {
     name: "vedabase.cc",
-    edition: "Bhagavad-gītā As It Is, original 1972 edition",
-    url: "https://vedabase.cc/bg/",
+    edition: lang === "hi" ? "भगवद्गीता यथारूप, हिन्दी संस्करण" : "Bhagavad-gītā As It Is, original 1972 edition",
+    url: lang === "en" ? "https://vedabase.cc/bg/" : `https://vedabase.cc/${lang}/bg/`,
     terms: "Educational and devotional use. Text is not altered. Each verse links to its page on vedabase.cc.",
   };
 
@@ -228,6 +257,7 @@ async function main() {
         translation: plainTranslation(v.raw.translation),
         hasPurport: Boolean(v.raw.purport && v.raw.purport.trim()),
         url: v.raw.url,
+        ...(enOf ? { en: enOf.get(v.id) } : {}),
       })),
     })),
   };
