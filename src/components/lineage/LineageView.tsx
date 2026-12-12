@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { EVIDENCE_LABEL, KIND_INFO, type GNode } from "@/lib/graph";
-import { isTopic, lineageOf, linkKey, nodeIndex, type LineageGroup } from "@/lib/lineage";
+import { evidenceLabel, KIND_INFO, kindLabel, kindTag, type GNode } from "@/lib/graph";
+import { useT } from "@/lib/i18n-client";
+import { groupTitle, isTopic, lineageOf, linkKey, nodeIndex, type LineageGroup } from "@/lib/lineage";
 import { useBook, useEvidence, useGraph, type EvidenceRecord } from "@/lib/useData";
 import { NodePicker, nodeTitle } from "./NodePicker";
 
@@ -13,6 +14,7 @@ const DEFAULT = "2.47";
 export function LineageView() {
   const params = useSearchParams();
   const router = useRouter();
+  const { lang, t, href } = useT();
   const { data: graph, error } = useGraph();
   const { data: book } = useBook();
   const byId = useMemo(() => (graph ? nodeIndex(graph) : null), [graph]);
@@ -22,29 +24,30 @@ export function LineageView() {
   const verse = useMemo(() => (book && focus?.kind === "verse" ? book.chapters.flatMap((c) => c.verses).find((v) => v.id === focus.id) : undefined), [book, focus]);
 
   const go = useCallback((next: string) => {
-    router.push(`/lineage/?node=${encodeURIComponent(next)}`);
+    router.push(`${href("/lineage/")}?node=${encodeURIComponent(next)}`);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- href follows lang
+  }, [router, lang]);
 
   if (error) return <p className="error">{error}</p>;
-  if (!graph || !byId) return <p className="muted">Opening the lineage…</p>;
+  if (!graph || !byId) return <p className="muted">{t("opening")}</p>;
 
   return (
     <div className="lineage">
       <header className="lineage-head">
         <div>
-          <h1>Lineage</h1>
+          <h1>{t("lineageTitle")}</h1>
           <p className="muted">
-            Choose any verse, teaching or life situation. On the left is what leads to it, on the right what follows from it. Links marked{" "}
-            <span className="pending-tag">pending review</span> are editorial and not yet checked by devotees. <Link href="/review/">Review links</Link>
+            {t("lineageIntro")}{" "}
+            <span className="pending-tag">{t("pendingReview")}</span> {t("lineageIntro2")} <Link href="/review/">{t("reviewLinks")}</Link>
           </p>
         </div>
-        <NodePicker graph={graph} onPick={go} placeholder="Find a verse or topic, e.g. 2.47, surrender, fear" />
+        <NodePicker graph={graph} onPick={go} placeholder={t("findNode")} />
       </header>
 
       {!focus || !lineage ? (
         <p>
-          Nothing found for “{id}”. <button type="button" className="link-button" onClick={() => go(DEFAULT)}>Start from Bg. 2.47</button>
+          {t("nothingFound", { id })} <button type="button" className="link-button" onClick={() => go(DEFAULT)}>{t("startFrom247")}</button>
         </p>
       ) : (
         <Diagram focus={focus} left={lineage.left} right={lineage.right} onPick={go}>
@@ -52,17 +55,17 @@ export function LineageView() {
         </Diagram>
       )}
 
-      <section className="lineage-browse" aria-label="Browse topics">
-        <h2 className="section-title">Start from a topic</h2>
+      <section className="lineage-browse" aria-label={t("startTopic")}>
+        <h2 className="section-title">{t("startTopic")}</h2>
         {(["domain", "concept", "situation", "question", "chapter", "speaker"] as const).map((k) => (
           <div key={k} className="browse-row">
-            <h3 style={{ color: KIND_INFO[k].color }}>{KIND_INFO[k].label}</h3>
+            <h3 style={{ color: KIND_INFO[k].color }}>{kindLabel(k, lang)}</h3>
             <div className="chip-row">
               {graph.nodes
                 .filter((n) => n.kind === k)
                 .map((n) => (
                   <button key={n.id} type="button" className={`chip${n.id === focus?.id ? " chip-on" : ""}`} onClick={() => go(n.id)} title={n.sub}>
-                    {k === "chapter" ? n.n : k === "question" ? n.label.replace("Arjuna asks ", "") : n.label}
+                    {k === "chapter" ? n.n : k === "question" ? n.label.replace(/^(Arjuna asks|अर्जुन का प्रश्न) /, "") : n.label}
                   </button>
                 ))}
             </div>
@@ -75,20 +78,21 @@ export function LineageView() {
 
 function FocusCard({ node, devanagari, transliteration }: { node: GNode; devanagari?: string | null; transliteration?: string | null }) {
   const info = KIND_INFO[node.kind];
+  const { lang, t, href } = useT();
   return (
     <div className="focus-card" style={{ borderColor: info.color }}>
-      <p className="panel-kind" style={{ color: info.color }}>{node.kind === "verse" ? "Verse" : info.label}</p>
+      <p className="panel-kind" style={{ color: info.color }}>{kindTag(node.kind, lang)}</p>
       <h2>{nodeTitle(node)}</h2>
       {node.kind === "verse" && devanagari && <p className="focus-deva" lang="sa">{devanagari}</p>}
       {node.kind === "verse" && transliteration && <p className="focus-translit">{transliteration}</p>}
       {node.sub && node.kind !== "chapter" && node.kind !== "concept" && <p className={node.kind === "verse" ? "focus-translation" : "muted"}>{node.sub}</p>}
       <div className="focus-actions">
-        {node.kind === "verse" && <Link href={`/verse/${node.id}/`}>Read with purport</Link>}
-        {node.kind === "chapter" && <Link href={`/chapter/${node.n}/`}>Read chapter {node.n}</Link>}
-        {node.kind === "question" && node.asks?.[0] && <Link href={`/verse/${node.asks[0]}/`}>Read the question</Link>}
-        {isTopic(node) && <Link href={`/ask/?q=${encodeURIComponent(node.label)}`}>Ask about this</Link>}
-        <Link href={`/cosmos/?focus=${encodeURIComponent(node.id)}`}>See in Explore</Link>
-        <Link href={`/reflect/?link=${encodeURIComponent(node.id)}`}>Reflect</Link>
+        {node.kind === "verse" && <Link href={href(`/verse/${node.id}/`)}>{t("readWithPurport")}</Link>}
+        {node.kind === "chapter" && <Link href={href(`/chapter/${node.n}/`)}>{t("readChapter", { n: node.n ?? "" })}</Link>}
+        {node.kind === "question" && node.asks?.[0] && <Link href={href(`/verse/${node.asks[0]}/`)}>{t("readQuestion")}</Link>}
+        {isTopic(node) && <Link href={`${href("/ask/")}?q=${encodeURIComponent(node.label)}`}>{t("askAbout")}</Link>}
+        <Link href={`${href("/cosmos/")}?focus=${encodeURIComponent(node.id)}`}>{t("seeInExplore")}</Link>
+        <Link href={`${href("/reflect/")}?link=${encodeURIComponent(node.id)}`}>{t("reflect")}</Link>
       </div>
     </div>
   );
@@ -102,6 +106,7 @@ function useEvidenceIndex() {
 function Diagram({ focus, left, right, onPick, children }: { focus: GNode; left: LineageGroup[]; right: LineageGroup[]; onPick: (id: string) => void; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const evidence = useEvidenceIndex();
+  const { t } = useT();
   const [paths, setPaths] = useState<{ d: string; color: string }[]>([]);
 
   const measure = useCallback(() => {
@@ -161,22 +166,23 @@ function Diagram({ focus, left, right, onPick, children }: { focus: GNode; left:
           <path key={i} d={p.d} stroke={p.color} />
         ))}
       </svg>
-      <Column side="left" groups={left} onPick={onPick} evidence={evidence} empty="This is where it begins." />
+      <Column side="left" groups={left} onPick={onPick} evidence={evidence} empty={t("begins")} />
       <div className="lineage-focus">{children}</div>
-      <Column side="right" groups={right} onPick={onPick} evidence={evidence} empty="Nothing further is linked yet." />
+      <Column side="right" groups={right} onPick={onPick} evidence={evidence} empty={t("nothingFurther")} />
     </div>
   );
 }
 
 function Column({ side, groups, onPick, evidence, empty }: { side: "left" | "right"; groups: LineageGroup[]; onPick: (id: string) => void; evidence: Map<string, EvidenceRecord> | null; empty: string }) {
+  const { lang, t } = useT();
   return (
     <div className={`lineage-col lineage-${side}`}>
-      <p className="lineage-col-title">{side === "left" ? "What leads here" : "What follows"}</p>
+      <p className="lineage-col-title">{side === "left" ? t("leadsHere") : t("follows")}</p>
       {groups.length === 0 && <p className="muted">{empty}</p>}
       {groups.map((g) => (
         <section key={g.title} className="lineage-group">
           <h3>
-            {g.title} {g.total > 1 && <span className="muted">({g.total})</span>}
+            {groupTitle(g.title, lang)} {g.total > 1 && <span className="muted">({g.total})</span>}
           </h3>
           <ul>
             {g.items.map((n, i) => (
@@ -196,7 +202,7 @@ function Column({ side, groups, onPick, evidence, empty }: { side: "left" | "rig
               </li>
             ))}
           </ul>
-          {g.total > g.items.length && <p className="muted lineage-more">and {g.total - g.items.length} more</p>}
+          {g.total > g.items.length && <p className="muted lineage-more">{t("andMore", { n: g.total - g.items.length })}</p>}
         </section>
       ))}
     </div>
@@ -204,13 +210,14 @@ function Column({ side, groups, onPick, evidence, empty }: { side: "left" | "rig
 }
 
 function Evidence({ link, record }: { link?: import("@/lib/graph").GLink; record?: EvidenceRecord }) {
-  if (!link?.ev) return <span className="ev-line muted">Related by shared verses</span>;
+  const { lang, t } = useT();
+  if (!link?.ev) return <span className="ev-line muted">{t("sharedVerses")}</span>;
   const pending = link.st === "p";
   return (
-    <span className="ev-line" title={record ? `${record.note}${record.quote ? `\n“${record.quote}”` : ""}` : undefined}>
-      <span className="muted">{EVIDENCE_LABEL[link.ev]}</span>
-      {pending && <span className="pending-tag">pending review</span>}
-      {record?.quote && (record.field === "purport" || record.field === "synonyms") && <span className="ev-quote">“{record.quote}”</span>}
+    <span className="ev-line" title={record && lang === "en" ? `${record.note}${record.quote ? `\n“${record.quote}”` : ""}` : undefined}>
+      <span className="muted">{evidenceLabel(link.ev, lang)}</span>
+      {pending && <span className="pending-tag">{t("pendingReview")}</span>}
+      {lang === "en" && record?.quote && (record.field === "purport" || record.field === "synonyms") && <span className="ev-quote">“{record.quote}”</span>}
     </span>
   );
 }

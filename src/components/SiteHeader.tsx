@@ -1,21 +1,27 @@
 "use client";
 // Site header: owner and app marks, the four ways in (Explore, Lineage, Read, Reflect), search (Ctrl K) and Ask.
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BASE_PATH } from "@/lib/paths";
+import { localize, stripLang } from "@/lib/i18n";
+import { useT } from "@/lib/i18n-client";
 import { CommandPalette } from "./CommandPalette";
 
 const TABS = [
-  { href: "/cosmos/", label: "Explore", match: (p: string) => p.startsWith("/cosmos") },
-  { href: "/lineage/", label: "Lineage", match: (p: string) => p.startsWith("/lineage") },
-  { href: "/", label: "Read", match: (p: string) => p === "/" || /^\/(chapter|verse|front)\//.test(p) },
-  { href: "/reflect/", label: "Reflect", match: (p: string) => p.startsWith("/reflect") || p.startsWith("/bookmarks") },
+  { href: "/cosmos/", label: "navExplore" as const, match: (p: string) => p.startsWith("/cosmos") },
+  { href: "/lineage/", label: "navLineage" as const, match: (p: string) => p.startsWith("/lineage") },
+  { href: "/", label: "navRead" as const, match: (p: string) => p === "/" || /^\/(chapter|verse|front)\//.test(p) },
+  { href: "/reflect/", label: "navReflect" as const, match: (p: string) => p.startsWith("/reflect") || p.startsWith("/bookmarks") },
 ];
 
 export function SiteHeader() {
   const raw = usePathname() ?? "/";
-  const path = BASE_PATH && raw.startsWith(BASE_PATH) ? raw.slice(BASE_PATH.length) || "/" : raw;
+  const full = BASE_PATH && raw.startsWith(BASE_PATH) ? raw.slice(BASE_PATH.length) || "/" : raw;
+  const path = stripLang(full);
+  const { lang, t, href } = useT();
+  const router = useRouter();
+  const switchHref = localize(full, lang === "en" ? "hi" : "en");
   const [open, setOpen] = useState(false);
   const [mac, setMac] = useState(false);
   const ref = useRef<HTMLElement>(null);
@@ -46,40 +52,55 @@ export function SiteHeader() {
   return (
     <header className="site-header" ref={ref}>
       <div className="header-brand">
-        <span className="owner" title="Product owner: Srila Prabhupada's ISKCON Vadodara">
+        <span className="owner" title={t("ownerTitle")}>
           {/* eslint-disable-next-line @next/next/no-img-element -- static export, image is already sized */}
-          <img src={`${BASE_PATH}/iskcon-vadodara.png`} alt="Srila Prabhupada's ISKCON Vadodara" width={396} height={132} />
+          <img src={`${BASE_PATH}/iskcon-vadodara.png`} alt={t("ownerAlt")} width={396} height={132} />
         </span>
-        <Link href="/" className="brand">
+        <Link href={href("/")} className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element -- static export, image is already sized */}
           <img src={`${BASE_PATH}/gitaverse-mark.png`} alt="" width={132} height={132} className="brand-mark" />
-          GītāVerse
+          {t("brand")}
         </Link>
-        <span className="demo-tag">demo</span>
+        <span className="demo-tag">{t("demo")}</span>
       </div>
 
       <nav className="segmented" aria-label="Main">
-        {TABS.map((t) => {
-          const on = t.match(path);
+        {TABS.map((tab) => {
+          const on = tab.match(path);
           return (
-            <Link key={t.label} href={t.href} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}>
-              {t.label}
+            <Link key={tab.label} href={href(tab.href)} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}>
+              {t(tab.label)}
             </Link>
           );
         })}
       </nav>
 
       <div className="header-actions">
-        <button type="button" className="search-trigger" onClick={() => setOpen(true)} aria-label="Search (Ctrl K)">
+        <button type="button" className="search-trigger" onClick={() => setOpen(true)} aria-label={`${t("search")} (Ctrl K)`}>
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
             <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
             <path d="M20 20l-4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
-          <span className="search-word">Search</span>
+          <span className="search-word">{t("search")}</span>
           <kbd>{mac ? "⌘ K" : "Ctrl K"}</kbd>
         </button>
-        <Link href="/ask/" className={`ask-button${path.startsWith("/ask") ? " on" : ""}`}>
-          Ask
+        <Link href={href("/ask/")} className={`ask-button${path.startsWith("/ask") ? " on" : ""}`}>
+          {t("ask")}
+        </Link>
+        <Link
+          href={switchHref}
+          onClick={(e) => {
+            // keep the verse, topic or question that is open (?node=, ?focus=, ?q=)
+            e.preventDefault();
+            router.push(switchHref + window.location.search + window.location.hash);
+          }}
+          className="lang-switch"
+          lang={lang === "en" ? "hi" : "en"}
+          aria-label={t("switchLabel")}
+          title={t("switchLabel")}
+        >
+          <span className="lang-long">{t("switchTo")}</span>
+          <span className="lang-short" aria-hidden="true">{lang === "en" ? "हि" : "EN"}</span>
         </Link>
       </div>
 

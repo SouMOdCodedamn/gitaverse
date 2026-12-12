@@ -3,13 +3,17 @@
 // loaded only when someone asks for it (about 300 KB over the wire), so ordinary search stays light.
 import MiniSearch from "minisearch";
 import { dataUrl } from "./paths";
+import type { Lang } from "./i18n";
 
 export type PurportHit = { id: string; score: number; snippet: string };
 
-let engine: Promise<{ search: (q: string, limit?: number, combineWith?: "AND" | "OR") => PurportHit[] }> | null = null;
+type Engine = { search: (q: string, limit?: number, combineWith?: "AND" | "OR") => PurportHit[]; texts: Record<string, string> };
+const engines = new Map<Lang, Promise<Engine>>();
 
-export function loadPurportSearch() {
-  engine ??= fetch(dataUrl("bg/purport-text.json"))
+export function loadPurportSearch(lang: Lang = "en") {
+  const cached = engines.get(lang);
+  if (cached) return cached;
+  const engine: Promise<Engine> = fetch(dataUrl(lang === "en" ? "bg/purport-text.json" : `bg/${lang}/purport-text.json`))
     .then((r) => {
       if (!r.ok) throw new Error(String(r.status));
       return r.json() as Promise<Record<string, string>>;
@@ -21,15 +25,17 @@ export function loadPurportSearch() {
       });
       mini.addAll(Object.entries(texts).map(([id, text]) => ({ id, text })));
       return {
+        texts,
         search(q: string, limit = 40, combineWith: "AND" | "OR" = "AND") {
           return mini.search(q, { combineWith }).slice(0, limit).map((r) => ({ id: String(r.id), score: r.score, snippet: snippet(texts[r.id], r.terms) }));
         },
       };
     })
     .catch((e) => {
-      engine = null;
+      engines.delete(lang);
       throw e;
     });
+  engines.set(lang, engine);
   return engine;
 }
 

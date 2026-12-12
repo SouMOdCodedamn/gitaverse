@@ -9,10 +9,13 @@ import { nodeIndex } from "@/lib/lineage";
 import { useGraph } from "@/lib/useData";
 import { NodePicker, nodeTitle } from "@/components/lineage/NodePicker";
 import { BookmarksView } from "@/components/BookmarksView";
+import { verseRef } from "@/lib/i18n";
+import { useT } from "@/lib/i18n-client";
 
 export function ReflectView() {
   const params = useSearchParams();
   const { notes, ready, save, remove, importNotes } = useNotes();
+  const { t: tr } = useT();
   const { data: graph } = useGraph();
   const byId = useMemo(() => (graph ? nodeIndex(graph) : null), [graph]);
   const [editing, setEditing] = useState<string | null>(null);
@@ -39,25 +42,25 @@ export function ReflectView() {
   const onImport = async (file: File) => {
     try {
       const n = importNotes(JSON.parse(await file.text()));
-      setMessage(n ? `Added ${n} reflection${n === 1 ? "" : "s"}.` : "Nothing new in that file.");
+      setMessage(n ? tr("added", { n }) : tr("nothingNew"));
     } catch {
-      setMessage("That file could not be read. Choose a file exported from Reflect.");
+      setMessage(tr("badFile"));
     }
   };
 
   return (
     <div className="reflect">
-      <h1>Reflect</h1>
-      <p className="muted">Write down what a verse or teaching means to you. Your reflections stay on this device; export them to keep a copy or move them to another device.</p>
+      <h1>{tr("reflectTitle")}</h1>
+      <p className="muted">{tr("reflectIntro")}</p>
 
       {editing === null && (
         <Composer key={preset ?? "new"} initialText="" initialLinks={preset ? [preset] : []} byId={byId} graph={graph} onSave={(t, l) => save(t, l)} autoFocus={!!preset} />
       )}
 
       <div className="reflect-tools">
-        <input className="search-input" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter your reflections" aria-label="Filter your reflections" />
-        <button type="button" className="chip" onClick={exportNotes} disabled={!notes.length}>Export</button>
-        <button type="button" className="chip" onClick={() => fileInput.current?.click()}>Import</button>
+        <input className="search-input" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr("filterReflections")} aria-label={tr("filterReflections")} />
+        <button type="button" className="chip" onClick={exportNotes} disabled={!notes.length}>{tr("export")}</button>
+        <button type="button" className="chip" onClick={() => fileInput.current?.click()}>{tr("import")}</button>
         <input
           ref={fileInput}
           type="file"
@@ -72,7 +75,7 @@ export function ReflectView() {
       </div>
       {message && <p className="muted" role="status">{message}</p>}
 
-      {ready && notes.length === 0 && <p>No reflections yet. Write your first one above, or use “Reflect” on any verse.</p>}
+      {ready && notes.length === 0 && <p>{tr("noReflections")}</p>}
       <ol className="notes">
         {shown.map((n) =>
           editing === n.id ? (
@@ -120,6 +123,7 @@ function Composer({
   onCancel?: () => void;
   autoFocus?: boolean;
 }) {
+  const { t: tr } = useT();
   const [text, setText] = useState(initialText);
   const [links, setLinks] = useState(initialLinks);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -147,7 +151,7 @@ function Composer({
           {links.map((l) => (
             <span key={l} className="chip chip-static">
               <LinkLabel id={l} byId={byId} />
-              <button type="button" className="chip-x" aria-label={`Remove ${l}`} onClick={() => setLinks(links.filter((x) => x !== l))}>×</button>
+              <button type="button" className="chip-x" aria-label={`${tr("remove")} ${l}`} onClick={() => setLinks(links.filter((x) => x !== l))}>×</button>
             </span>
           ))}
         </div>
@@ -163,14 +167,14 @@ function Composer({
             submit();
           }
         }}
-        placeholder="What does this verse or teaching say to you today?"
-        aria-label="Your reflection"
+        placeholder={tr("reflectPlaceholder")}
+        aria-label={tr("yourReflection")}
       />
       <div className="composer-row">
-        {graph && <NodePicker graph={graph} onPick={(id) => !links.includes(id) && setLinks([...links, id])} placeholder="Link a verse or topic (optional)" />}
+        {graph && <NodePicker graph={graph} onPick={(id) => !links.includes(id) && setLinks([...links, id])} placeholder={tr("linkOptional")} />}
         <div className="composer-actions">
-          {onCancel && <button type="button" className="link-button" onClick={onCancel}>Cancel</button>}
-          <button type="submit" className="primary" disabled={!text.trim()}>{onCancel ? "Save changes" : "Save reflection"}</button>
+          {onCancel && <button type="button" className="link-button" onClick={onCancel}>{tr("cancel")}</button>}
+          <button type="submit" className="primary" disabled={!text.trim()}>{onCancel ? tr("saveChanges") : tr("saveReflection")}</button>
         </div>
       </div>
     </form>
@@ -179,16 +183,18 @@ function Composer({
 
 function LinkLabel({ id, byId }: { id: string; byId: Map<string, GNode> | null }) {
   const n = byId?.get(id);
+  const { lang } = useT();
   return (
     <>
       <span className="dot" style={{ background: n ? KIND_INFO[n.kind].color : "#999" }} />
-      {n ? nodeTitle(n) : /^\d/.test(id) ? `Bg. ${id}` : id}
+      {n ? nodeTitle(n) : /^\d/.test(id) ? verseRef(id, lang) : id}
     </>
   );
 }
 
 function NoteCard({ note, byId, onEdit, onDelete }: { note: Note; byId: Map<string, GNode> | null; onEdit: () => void; onDelete: () => void }) {
   const [confirm, setConfirm] = useState(false);
+  const { t: tr, href: loc } = useT();
   return (
     <li className="note">
       <p className="note-text">{note.text}</p>
@@ -196,7 +202,7 @@ function NoteCard({ note, byId, onEdit, onDelete }: { note: Note; byId: Map<stri
         <div className="chip-row">
           {note.links.map((l) => {
             const n = byId?.get(l);
-            const href = n?.kind === "verse" || (!n && /^\d/.test(l)) ? `/verse/${l}/` : `/lineage/?node=${encodeURIComponent(l)}`;
+            const href = n?.kind === "verse" || (!n && /^\d/.test(l)) ? loc(`/verse/${l}/`) : `${loc("/lineage/")}?node=${encodeURIComponent(l)}`;
             return (
               <Link key={l} href={href} className="chip">
                 <LinkLabel id={l} byId={byId} />
@@ -209,14 +215,14 @@ function NoteCard({ note, byId, onEdit, onDelete }: { note: Note; byId: Map<stri
         <span className="muted">{new Date(note.updated).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
         {confirm ? (
           <>
-            <span>Delete this reflection?</span>
-            <button type="button" className="link-button" onClick={onDelete}>Yes, delete</button>
-            <button type="button" className="link-button" onClick={() => setConfirm(false)}>Keep</button>
+            <span>{tr("deleteConfirm")}</span>
+            <button type="button" className="link-button" onClick={onDelete}>{tr("yesDelete")}</button>
+            <button type="button" className="link-button" onClick={() => setConfirm(false)}>{tr("keep")}</button>
           </>
         ) : (
           <>
-            <button type="button" className="link-button" onClick={onEdit}>Edit</button>
-            <button type="button" className="link-button" onClick={() => setConfirm(true)}>Delete</button>
+            <button type="button" className="link-button" onClick={onEdit}>{tr("edit")}</button>
+            <button type="button" className="link-button" onClick={() => setConfirm(true)}>{tr("delete")}</button>
           </>
         )}
       </div>

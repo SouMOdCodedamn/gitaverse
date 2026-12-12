@@ -10,6 +10,8 @@ export type VerseSummary = {
   translation: string;
   hasPurport: boolean;
   url: string;
+  /** Hindi index only: the English entries this one overlaps. */
+  en?: string[];
 };
 
 export type Chapter = { n: number; title: string; verseCount: number; verses: VerseSummary[] };

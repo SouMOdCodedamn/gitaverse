@@ -267,3 +267,18 @@ a.chip { display: inline-flex; align-items: center; gap: 0.4rem; text-decoration
 .purport-quote mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; padding: 0 0.1em; border-radius: 0.2em; }
 .quote-source { font-size: 0.82rem; }
 .answer-purport { border-top: 1px solid var(--line); padding-top: 0.5rem; }
+
+/* language switch (English ⇄ हिन्दी) */
+.lang-switch { padding: 0.4rem 0.75rem; border-radius: 0.7rem; border: 1px solid var(--line); color: var(--fg); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.lang-switch:hover { border-color: var(--accent); color: var(--accent); }
+.lang-switch:lang(hi) { font-family: var(--deva); }
+:lang(hi) { font-family: var(--deva); line-height: 1.8; }
+:lang(hi) i, :lang(hi) em { font-style: normal; }
+.joined-list { display: flex; gap: 0.75rem; flex-wrap: wrap; padding: 0; list-style: none; }
+.lang-short { display: none; }
+@media (max-width: 760px) {
+  .lang-switch { padding: 0.4rem 0.55rem; }
+  .lang-long { display: none; }
+  .lang-short { display: inline; }
+  .header-actions { gap: 0.4rem; }
+}

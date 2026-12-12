@@ -13,7 +13,8 @@ Text: original 1972 edition from [vedabase.cc](https://vedabase.cc/en/api/), use
 | 3 | 3D cosmos view, search | Done |
 | 4 | "Ask" with verse citations (free from the graph; optional AI with the reader's own key) | Done |
 | 5 | Installable app (PWA, offline), Android packaging guide in [docs/ANDROID.md](docs/ANDROID.md) | Done |
-| 6 | User accounts, more languages, audio | Later |
+| 6 | Hindi edition with an English ⇄ हिन्दी switch | Done, **Hindi topic names need review** |
+| 7 | User accounts, more languages, audio | Later |
 
 ## What the app does
 
@@ -25,6 +26,16 @@ Text: original 1972 edition from [vedabase.cc](https://vedabase.cc/en/api/), use
 - **Ask** (`/ask/`): write a question; the answer is the verses that speak to it, found through the curated graph and word search, each with Śrīla Prabhupāda's translation and the reason it was chosen. Crisis words show a helpline first. Optional: paste a free Gemini, Groq or OpenRouter key to get a short AI-written answer; it may cite only the verses found, or it is hidden.
 - **Search** (`/search/`): instant search of every translation and transliteration.
 - **Offline**: after one visit the app shell, all verses and the cosmos work without a connection.
+
+## Hindi (हिन्दी)
+
+Every page has a Hindi twin under `/hi/` (for example `/hi/verse/2.47/`, `/hi/cosmos/`, `/hi/ask/`), and the header button switches between the two while keeping the same verse, topic or question open.
+
+- **Text**: the Hindi edition *भगवद्गीता यथारूप* from vedabase.cc (`?lang=hi`), fetched with `npm run content:fetch -- --lang hi` into `content/raw/bg/hi/` with its own manifest, and built by `node scripts/build-content.mjs --lang hi` into `public/data/bg/hi/`. Nothing is machine-translated. The Hindi edition gives Devanagari, Hindi word-for-word, translation and purport, but **no romanized transliteration**, so Hindi pages are Devanagari only. It has one more front-matter section than the English one (गुरु-परम्परा). Its verse grouping matches the English edition exactly (653 entries), which the build checks.
+- **Interface**: all labels are in `src/lib/i18n.ts` (English and Hindi side by side).
+- **Graph names**: Hindi names of the teachings, truths, life situations and speakers, and the Hindi words Ask matches, are in `HINDI` in `scripts/ontology.mjs`. They were written editorially and **need devotee review**, like the English ones. Chapter names come from the Hindi edition.
+- **Ask in Hindi** searches the Hindi translations and purports and quotes whole sentences of the Hindi purports. The optional AI answer is asked to write in Hindi.
+- Saved verses and reflections are shared between the two languages. The review page (`/review/`) and the evidence quotes stay in English, because the evidence is checked against the English text.
 
 ## The knowledge graph
 
@@ -41,7 +52,7 @@ The 19 domains of the brief are in `scripts/ontology.mjs` (`DOMAINS`, `PLACEMENT
 ## How the content works
 
 ```
-vedabase.cc API ──► scripts/fetch-vedabase.mjs ──► content/raw/bg/en/*.json   (committed, unaltered API responses)
+vedabase.cc API ──► scripts/fetch-vedabase.mjs ──► content/raw/bg/<en|hi>/*.json   (committed, unaltered API responses)
                                                         │
                      scripts/build-content.mjs  ◄───────┘   checks, then writes:
                                                         ├─ public/data/bg/index.json       chapters + verse, transliteration, translation

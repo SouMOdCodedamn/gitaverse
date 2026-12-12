@@ -1,11 +1,12 @@
 "use client";
 // A small type-ahead over every point in the graph: verses by number, everything else by name.
 import { useId, useMemo, useState } from "react";
-import { KIND_INFO, type GNode, type Graph } from "@/lib/graph";
+import { KIND_INFO, kindTag, type GNode, type Graph } from "@/lib/graph";
+import { useT } from "@/lib/i18n-client";
 
 export function nodeTitle(n: GNode) {
   if (n.kind === "chapter") return `${n.label}: ${n.sub}`;
-  if (n.kind === "verse") return `Bg. ${n.id}`;
+  if (n.kind === "verse") return n.label;
   return n.label;
 }
 
@@ -14,7 +15,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 export function matchNodes(graph: Graph, q: string, limit = 10): GNode[] {
   const t = fold(q.trim());
   if (!t) return [];
-  const ref = t.replace(/^(bg\.?\s*)/, "");
+  const ref = t.replace(/^(bg\.?\s*|भ\.\s*गी\.\s*)/, "");
   if (/^\d+([.:]\d+)?$/.test(ref)) {
     const [c, v] = ref.split(/[.:]/).map(Number);
     if (!v) return graph.nodes.filter((n) => n.id === `chapter:${c}`);
@@ -41,6 +42,7 @@ export function NodePicker({ graph, onPick, placeholder }: { graph: Graph; onPic
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const list = useId();
+  const { lang } = useT();
   const hits = useMemo(() => matchNodes(graph, q), [graph, q]);
   const pick = (n: GNode) => {
     onPick(n.id);
@@ -75,7 +77,7 @@ export function NodePicker({ graph, onPick, placeholder }: { graph: Graph; onPic
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(n)} className={i === active ? "on" : ""}>
                 <span className="dot" style={{ background: KIND_INFO[n.kind].color }} />
                 <span>{nodeTitle(n)}</span>
-                <span className="muted picker-kind">{n.kind === "verse" ? "Verse" : KIND_INFO[n.kind].label}</span>
+                <span className="muted picker-kind">{kindTag(n.kind, lang)}</span>
               </button>
             </li>
           ))}

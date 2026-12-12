@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createEngine } from "@/lib/ask";
-import { KIND_INFO } from "@/lib/graph";
+import { KIND_INFO, kindTag } from "@/lib/graph";
+import { verseRef } from "@/lib/i18n";
+import { useT } from "@/lib/i18n-client";
 import { useBook, useGraph } from "@/lib/useData";
 import { matchNodes, nodeTitle } from "./lineage/NodePicker";
 
@@ -11,9 +13,10 @@ type Item = { key: string; title: string; hint: string; color?: string; href: st
 
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const { lang, t: tr, href } = useT();
   const { data: book } = useBook();
   const { data: graph } = useGraph();
-  const engine = useMemo(() => (book && graph ? createEngine(book, graph) : null), [book, graph]);
+  const engine = useMemo(() => (book && graph ? createEngine(book, graph, lang) : null), [book, graph, lang]);
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -31,11 +34,11 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     const t = q.trim();
     if (!t) {
       return [
-        { key: "x", title: "Explore the cosmos", hint: "Go to", href: "/cosmos/" },
-        { key: "l", title: "Lineage of Bg. 2.47", hint: "Go to", href: "/lineage/?node=2.47" },
-        { key: "r", title: "Read from the beginning", hint: "Go to", href: "/" },
-        { key: "f", title: "Your reflections", hint: "Go to", href: "/reflect/" },
-        { key: "a", title: "Ask the Gītā a question", hint: "Go to", href: "/ask/" },
+        { key: "x", title: tr("paletteExplore"), hint: tr("paletteGoTo"), href: href("/cosmos/") },
+        { key: "l", title: tr("paletteLineage"), hint: tr("paletteGoTo"), href: href("/lineage/") + "?node=2.47" },
+        { key: "r", title: tr("paletteRead"), hint: tr("paletteGoTo"), href: href("/") },
+        { key: "f", title: tr("paletteReflect"), hint: tr("paletteGoTo"), href: href("/reflect/") },
+        { key: "a", title: tr("paletteAsk"), hint: tr("paletteGoTo"), href: href("/ask/") },
       ];
     }
     const out: Item[] = [];
@@ -44,22 +47,23 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         out.push({
           key: n.id,
           title: nodeTitle(n) + (n.kind === "verse" && n.sub ? `  ${n.sub.slice(0, 80)}…` : ""),
-          hint: n.kind === "verse" ? "Verse" : KIND_INFO[n.kind].label,
+          hint: kindTag(n.kind, lang),
           color: KIND_INFO[n.kind].color,
-          href: n.kind === "verse" ? `/verse/${n.id}/` : `/lineage/?node=${encodeURIComponent(n.id)}`,
+          href: n.kind === "verse" ? href(`/verse/${n.id}/`) : `${href("/lineage/")}?node=${encodeURIComponent(n.id)}`,
         });
       }
     }
     if (engine && t.length > 1) {
       for (const h of engine.search(t, 6)) {
         if (out.some((o) => o.key === h.verse.id)) continue;
-        out.push({ key: h.verse.id, title: `Bg. ${h.verse.id}  ${h.verse.translation.slice(0, 90)}${h.verse.translation.length > 90 ? "…" : ""}`, hint: "Verse", color: KIND_INFO.verse.color, href: `/verse/${h.verse.id}/` });
+        out.push({ key: h.verse.id, title: `${verseRef(h.verse.id, lang)}  ${h.verse.translation.slice(0, 90)}${h.verse.translation.length > 90 ? "…" : ""}`, hint: tr("verse"), color: KIND_INFO.verse.color, href: href(`/verse/${h.verse.id}/`) });
       }
     }
-    out.push({ key: "search", title: `Search all verses for “${t}”`, hint: "Search", href: `/search/?q=${encodeURIComponent(t)}` });
-    out.push({ key: "ask", title: `Ask: “${t}”`, hint: "Ask", href: `/ask/?q=${encodeURIComponent(t)}` });
+    out.push({ key: "search", title: tr("paletteSearchAll", { q: t }), hint: tr("search"), href: `${href("/search/")}?q=${encodeURIComponent(t)}` });
+    out.push({ key: "ask", title: tr("paletteAskQ", { q: t }), hint: tr("ask"), href: `${href("/ask/")}?q=${encodeURIComponent(t)}` });
     return out;
-  }, [q, graph, engine]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tr and href follow lang
+  }, [q, graph, engine, lang]);
 
   const go = (it: Item) => {
     onClose();
@@ -68,7 +72,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="palette-backdrop" onMouseDown={onClose}>
-      <div className="palette" role="dialog" aria-modal="true" aria-label="Search" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="palette" role="dialog" aria-modal="true" aria-label={tr("search")} onMouseDown={(e) => e.stopPropagation()}>
         <input
           ref={input}
           className="palette-input"
@@ -85,10 +89,10 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             else return;
             e.preventDefault();
           }}
-          placeholder="Search a verse (2.47), a teaching, or any words…"
-          aria-label="Search"
+          placeholder={tr("palettePlaceholder")}
+          aria-label={tr("search")}
         />
-        {q.trim() && !engine && <p className="muted palette-note">Loading the verses…</p>}
+        {q.trim() && !engine && <p className="muted palette-note">{tr("paletteLoading")}</p>}
         <ul className="palette-list" role="listbox">
           {items.map((it, i) => (
             <li key={it.key} role="option" aria-selected={i === active}>
@@ -100,7 +104,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-        <p className="muted palette-note">↑ ↓ to move, Enter to open, Esc to close</p>
+        <p className="muted palette-note">{tr("paletteKeys")}</p>
       </div>
     </div>
   );

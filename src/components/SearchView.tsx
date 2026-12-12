@@ -6,12 +6,15 @@ import { useEffect, useMemo, useState } from "react";
 import { createEngine } from "@/lib/ask";
 import { loadPurportSearch, type PurportHit } from "@/lib/purportSearch";
 import { useBook, useGraph } from "@/lib/useData";
+import { verseRef } from "@/lib/i18n";
+import { useT } from "@/lib/i18n-client";
 
 export function SearchView() {
   const params = useSearchParams();
+  const { lang, t, href } = useT();
   const { data: book } = useBook();
   const { data: graph } = useGraph();
-  const engine = useMemo(() => (book && graph ? createEngine(book, graph) : null), [book, graph]);
+  const engine = useMemo(() => (book && graph ? createEngine(book, graph, lang) : null), [book, graph, lang]);
   const [q, setQ] = useState(params.get("q") ?? "");
   const [inPurports, setInPurports] = useState(params.get("in") === "purports");
   const [purportHits, setPurportHits] = useState<PurportHit[] | null>(null);
@@ -36,7 +39,7 @@ export function SearchView() {
     let live = true;
     setPurportState("loading");
     const t = setTimeout(() => {
-      loadPurportSearch().then(
+      loadPurportSearch(lang).then(
         (s) => {
           if (!live) return;
           setPurportHits(s.search(q, 40));
@@ -49,25 +52,25 @@ export function SearchView() {
       live = false;
       clearTimeout(t);
     };
-  }, [q, inPurports]);
+  }, [q, inPurports, lang]);
 
   return (
     <div>
-      <h1>Search</h1>
-      <input className="search-input" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search translations or Sanskrit, e.g. peace, yoga, 2.47" aria-label="Search" />
+      <h1>{t("searchTitle")}</h1>
+      <input className="search-input" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("searchPlaceholder")} aria-label={t("searchTitle")} />
       <div className="search-scope" role="radiogroup" aria-label="Search in">
-        <button type="button" role="radio" aria-checked={!inPurports} className={`chip${!inPurports ? " chip-on" : ""}`} onClick={() => setInPurports(false)}>Translations</button>
-        <button type="button" role="radio" aria-checked={inPurports} className={`chip${inPurports ? " chip-on" : ""}`} onClick={() => setInPurports(true)}>Purports</button>
+        <button type="button" role="radio" aria-checked={!inPurports} className={`chip${!inPurports ? " chip-on" : ""}`} onClick={() => setInPurports(false)}>{t("scopeTranslations")}</button>
+        <button type="button" role="radio" aria-checked={inPurports} className={`chip${inPurports ? " chip-on" : ""}`} onClick={() => setInPurports(true)}>{t("scopePurports")}</button>
       </div>
 
       {!inPurports && (
         <>
-          {!engine && <p className="muted">Loading…</p>}
-          {engine && q.trim().length > 1 && <p className="muted">{hits.length === 40 ? "Top 40 matches" : `${hits.length} matches`}</p>}
+          {!engine && <p className="muted">{t("loading")}</p>}
+          {engine && q.trim().length > 1 && <p className="muted">{hits.length === 40 ? t("top40") : t("nMatches", { n: hits.length })}</p>}
           <ol className="hits">
             {hits.map((h) => (
               <li key={h.verse.id} className="hit">
-                <Link href={`/verse/${h.verse.id}/`} className="hit-ref">Bg. {h.verse.id}</Link>
+                <Link href={href(`/verse/${h.verse.id}/`)} className="hit-ref">{verseRef(h.verse.id, lang)}</Link>
                 <p className="hit-translation">{h.verse.translation}</p>
               </li>
             ))}
@@ -77,16 +80,16 @@ export function SearchView() {
 
       {inPurports && (
         <>
-          {q.trim().length < 3 && <p className="muted">Type at least three letters to search all of Śrīla Prabhupāda&apos;s purports. Every word must appear.</p>}
-          {purportState === "loading" && !purportHits && <p className="muted">Loading the purports…</p>}
-          {purportState === "error" && <p className="error">Could not load the purports. Check your connection and try again.</p>}
-          {purportHits && <p className="muted">{purportHits.length === 40 ? "Top 40 purports" : `${purportHits.length} purports`}</p>}
+          {q.trim().length < 3 && <p className="muted">{t("purportHint")}</p>}
+          {purportState === "loading" && !purportHits && <p className="muted">{t("loadingPurports")}</p>}
+          {purportState === "error" && <p className="error">{t("purportError")}</p>}
+          {purportHits && <p className="muted">{purportHits.length === 40 ? t("top40Purports") : t("nPurports", { n: purportHits.length })}</p>}
           <ol className="hits">
             {purportHits?.map((h) => (
               <li key={h.id} className="hit">
-                <Link href={`/verse/${h.id}/#purport`} className="hit-ref">Bg. {h.id}</Link>
+                <Link href={href(`/verse/${h.id}/`) + "#purport"} className="hit-ref">{verseRef(h.id, lang)}</Link>
                 <p className="hit-translation">{translationOf.get(h.id)}</p>
-                <p className="hit-snippet"><span className="muted">From the purport: </span>{h.snippet}</p>
+                <p className="hit-snippet"><span className="muted">{t("fromPurport")} </span>{h.snippet}</p>
               </li>
             ))}
           </ol>
