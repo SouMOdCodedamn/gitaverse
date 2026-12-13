@@ -12,9 +12,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { ForceGraphMethods, LinkObject, NodeObject } from "react-force-graph-3d";
 import { useBook, useGraph } from "@/lib/useData";
-import { localize, type Lang } from "@/lib/i18n";
-import { BASE_PATH } from "@/lib/paths";
-import { usePathname } from "next/navigation";
+import { type Lang } from "@/lib/i18n";
 import { useT } from "@/lib/i18n-client";
 import { KIND_INFO, endId, kindLabel, type GLink, type GNode, type LinkType, type NodeKind } from "@/lib/graph";
 import { NodePanel } from "./NodePanel";
@@ -90,13 +88,8 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
   const { data: named } = useGraph();
   useBook("hi"); // fetched ahead, so the switch to Hindi is instant
   const { lang, t } = useT();
-  const pathname = usePathname() ?? "/cosmos/";
   const nameOf = useMemo(() => new Map((named ?? graph)?.nodes.map((n) => [n.id, n]) ?? []), [named, graph]);
   const shown = useCallback((n: GNode) => nameOf.get(n.id) ?? n, [nameOf]);
-  const switchLang = (next: Lang) => {
-    if (next === lang) return;
-    window.history.replaceState(null, "", `${BASE_PATH}${localize(pathname, next)}${window.location.search}`);
-  };
   useEffect(() => {
     document.title = lang === "hi" ? "ब्रह्माण्ड · गीतावर्स" : "Cosmos · GītāVerse";
   }, [lang]);
@@ -438,14 +431,6 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
       <div className="cosmos-canvas" ref={wrap}>
         {!graph && <p className="cosmos-loading">{t("openingCosmos")}</p>}
         <div className="cosmos-labels" ref={labelLayer} aria-hidden="true" />
-        <div className="cosmos-lang" role="group" aria-label="Language / भाषा">
-          <button type="button" lang="en" aria-pressed={lang === "en"} className={lang === "en" ? "on" : undefined} onClick={() => switchLang("en")}>
-            English
-          </button>
-          <button type="button" lang="hi" aria-pressed={lang === "hi"} className={lang === "hi" ? "on" : undefined} onClick={() => switchLang("hi")}>
-            हिन्दी
-          </button>
-        </div>
         {graph && (
           <ForceGraph3D
             ref={fg}

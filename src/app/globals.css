@@ -278,14 +278,6 @@ a.chip { display: inline-flex; align-items: center; gap: 0.4rem; text-decoration
 .lang-short { display: none; }
 @media (max-width: 760px) {
   .lang-switch { padding: 0.4rem 0.55rem; }
-  .lang-long { display: none; }
-  .lang-short { display: inline; }
   .header-actions { gap: 0.4rem; }
 }
 
-/* Explore: language toggle on the canvas */
-.cosmos-lang { position: absolute; top: 0.75rem; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(14, 16, 34, 0.78); border: 1px solid rgba(150, 160, 230, 0.28); backdrop-filter: blur(6px); }
-.cosmos-lang button { font: inherit; font-size: 0.85rem; font-weight: 600; padding: 0.3rem 0.85rem; border: none; border-radius: 999px; background: transparent; color: #c9cbe6; cursor: pointer; }
-.cosmos-lang button:lang(hi) { font-family: var(--deva); }
-.cosmos-lang button.on { background: #f4b942; color: #15130f; }
-.cosmos-lang button:focus-visible { outline: 2px solid #f4b942; outline-offset: 2px; }
