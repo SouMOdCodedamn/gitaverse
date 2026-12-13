@@ -11,8 +11,10 @@ import * as THREE from "three";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { ForceGraphMethods, LinkObject, NodeObject } from "react-force-graph-3d";
-import { useGraph } from "@/lib/useData";
-import { type Lang } from "@/lib/i18n";
+import { useBook, useGraph } from "@/lib/useData";
+import { localize, type Lang } from "@/lib/i18n";
+import { BASE_PATH } from "@/lib/paths";
+import { usePathname } from "next/navigation";
 import { useT } from "@/lib/i18n-client";
 import { KIND_INFO, endId, kindLabel, type GLink, type GNode, type LinkType, type NodeKind } from "@/lib/graph";
 import { NodePanel } from "./NodePanel";
@@ -82,8 +84,22 @@ function useSize(ref: React.RefObject<HTMLDivElement | null>) {
 }
 
 export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
-  const { data: graph, error } = useGraph();
+  // The 3D scene is built once from the graph's structure; names come from the page's language,
+  // so switching English ⇄ हिन्दी changes every label in place without rebuilding the cosmos.
+  const { data: graph, error } = useGraph("en");
+  const { data: named } = useGraph();
+  useBook("hi"); // fetched ahead, so the switch to Hindi is instant
   const { lang, t } = useT();
+  const pathname = usePathname() ?? "/cosmos/";
+  const nameOf = useMemo(() => new Map((named ?? graph)?.nodes.map((n) => [n.id, n]) ?? []), [named, graph]);
+  const shown = useCallback((n: GNode) => nameOf.get(n.id) ?? n, [nameOf]);
+  const switchLang = (next: Lang) => {
+    if (next === lang) return;
+    window.history.replaceState(null, "", `${BASE_PATH}${localize(pathname, next)}${window.location.search}`);
+  };
+  useEffect(() => {
+    document.title = lang === "hi" ? "ब्रह्माण्ड · गीतावर्स" : "Cosmos · GītāVerse";
+  }, [lang]);
   const wrap = useRef<HTMLDivElement>(null);
   const fg = useRef<ForceGraphMethods<N, L> | undefined>(undefined);
   const size = useSize(wrap);
@@ -279,9 +295,9 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
         const L = LABEL[n.kind];
         const isFocus = n.id === focus;
         const near = !!lit?.has(n.id);
-        return { id: n.id, text: labelText(n, lang), pos: n.pos, kind: n.kind, pri: isFocus ? -2 : near ? L.pri - 1 : L.pri, px: isFocus ? L.px + 2 : L.px, weight: isFocus ? 700 : L.weight, gap: L.gap, dim: !!lit && !near };
+        return { id: n.id, text: labelText(shown(n), lang), pos: n.pos, kind: n.kind, pri: isFocus ? -2 : near ? L.pri - 1 : L.pri, px: isFocus ? L.px + 2 : L.px, weight: isFocus ? 700 : L.weight, gap: L.gap, dim: !!lit && !near };
       });
-  }, [graph, hiddenKinds, lit, focus, lang]);
+  }, [graph, hiddenKinds, lit, focus, lang, shown]);
   const candRef = useRef(candidates);
   candRef.current = candidates;
 
@@ -415,13 +431,21 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
 
   if (error) return <p className="error">{error}</p>;
 
-  const selectedNode = graph?.nodes.find((n) => n.id === selected) ?? null;
+  const selectedNode = (selected && nameOf.get(selected)) || null;
 
   return (
     <div className="cosmos">
       <div className="cosmos-canvas" ref={wrap}>
         {!graph && <p className="cosmos-loading">{t("openingCosmos")}</p>}
         <div className="cosmos-labels" ref={labelLayer} aria-hidden="true" />
+        <div className="cosmos-lang" role="group" aria-label="Language / भाषा">
+          <button type="button" lang="en" aria-pressed={lang === "en"} className={lang === "en" ? "on" : undefined} onClick={() => switchLang("en")}>
+            English
+          </button>
+          <button type="button" lang="hi" aria-pressed={lang === "hi"} className={lang === "hi" ? "on" : undefined} onClick={() => switchLang("hi")}>
+            हिन्दी
+          </button>
+        </div>
         {graph && (
           <ForceGraph3D
             ref={fg}
@@ -435,7 +459,10 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
             cooldownTicks={0}
             warmupTicks={0}
             nodeThreeObject={nodeObject}
-            nodeLabel={(n: N) => `<div class="tip"><b>${escapeHtml((n as GNode).label)}</b>${(n as GNode).sub ? `<br>${escapeHtml(((n as GNode).sub ?? "").slice(0, 140))}` : ""}</div>`}
+            nodeLabel={(n: N) => {
+              const s = shown(n as GNode);
+              return `<div class="tip"><b>${escapeHtml(s.label)}</b>${s.sub ? `<br>${escapeHtml(s.sub.slice(0, 140))}` : ""}</div>`;
+            }}
             nodeVisibility={(n: N) => !hiddenKinds.has((n as GNode).kind)}
             linkVisibility={linkVisible}
             linkColor={(l: L) => {
@@ -494,7 +521,7 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
 
       {graph && selectedNode && (
         <NodePanel
-          graph={graph}
+          graph={named ?? graph}
           node={selectedNode}
           onSelect={(id) => {
             setSelected(id);
