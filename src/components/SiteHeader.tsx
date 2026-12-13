@@ -92,7 +92,9 @@ export function SiteHeader() {
           onClick={(e) => {
             // keep the verse, topic or question that is open (?node=, ?focus=, ?q=)
             e.preventDefault();
-            router.push(switchHref + window.location.search + window.location.hash);
+            // Explore switches in place (the 3D scene stays as it is); other pages load their twin.
+            if (path.startsWith("/cosmos")) window.history.replaceState(null, "", BASE_PATH + switchHref + window.location.search);
+            else router.push(switchHref + window.location.search + window.location.hash);
           }}
           className="lang-switch"
           lang={lang === "en" ? "hi" : "en"}

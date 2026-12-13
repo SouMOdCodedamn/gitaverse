@@ -42,8 +42,9 @@ function useJson<T>(path: string | null) {
  * The graph, named in the page's language. On Hindi pages every point carries its Hindi name,
  * verse points show the Hindi translation, and Hindi words are matched before the English ones.
  */
-export function useGraph() {
-  const lang = useLang();
+export function useGraph(only?: Lang) {
+  const page = useLang();
+  const lang = only ?? page;
   const graph = useJson<Graph>("bg/graph.json");
   const hiBook = useJson<BookIndex>(lang === "hi" ? "bg/hi/index.json" : null);
   const data = useMemo(() => {
