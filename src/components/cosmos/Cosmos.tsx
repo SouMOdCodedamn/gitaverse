@@ -31,7 +31,7 @@ const GOLD = "#f2c76e";
 // The cosmos turns slowly around Śrī Kṛṣṇa, always (radians per second; about one turn in 4 minutes).
 const SPIN = 0.026;
 // Paths that always carry a slow flow of light, even with nothing selected.
-const FLOWING = new Set<LinkType>(["in-section", "part-of", "heart", "asks"]);
+const FLOWING = new Set<LinkType>(["in-section", "part-of", "heart", "asks", "teaches", "helps-with"]);
 const FLOW = "#b9b2ff";
 /** A point turned with the cosmos (rotation about the vertical axis). */
 const turned = ([x, y, z]: [number, number, number], a: number): [number, number, number] => [x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a)];
@@ -333,14 +333,18 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
       if (world) world.rotation.y = s.angle;
       if (still) return;
       const milky = sky?.getObjectByName("milky");
-      if (milky) milky.rotateY(dt * 0.006);
+      if (milky) {
+        milky.rotateY(dt * 0.03);
+        milky.position.y = 60 * Math.sin(t * 0.12);
+      }
       const a = sky?.getObjectByName("stars-a") as THREE.Points | undefined;
       const b = sky?.getObjectByName("stars-b") as THREE.Points | undefined;
       if (a && b) {
-        a.rotation.y -= dt * 0.004;
-        b.rotation.y -= dt * 0.004;
-        (a.material as THREE.PointsMaterial).opacity = 0.7 + 0.3 * Math.sin(t * 0.9);
-        (b.material as THREE.PointsMaterial).opacity = 0.7 + 0.3 * Math.sin(t * 0.9 + Math.PI);
+        a.rotation.y -= dt * 0.016;
+        b.rotation.y -= dt * 0.011;
+        a.rotation.x = 0.06 * Math.sin(t * 0.05);
+        (a.material as THREE.PointsMaterial).opacity = 0.6 + 0.4 * Math.sin(t * 1.3);
+        (b.material as THREE.PointsMaterial).opacity = 0.6 + 0.4 * Math.sin(t * 1.3 + Math.PI);
       }
       const aura = sky?.getObjectByName("aura");
       if (aura) {
@@ -533,10 +537,10 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
             linkOpacity={0.55}
             linkDirectionalParticles={(l: L) => {
               if (focus) return endId(l.source) === focus || endId(l.target) === focus ? 2 : 0;
-              return FLOWING.has((l as GLink).type) && !reduceMotion.current ? 1 : 0;
+              return FLOWING.has((l as GLink).type) && !reduceMotion.current ? (["teaches", "helps-with"].includes((l as GLink).type) ? 1 : 2) : 0;
             }}
-            linkDirectionalParticleWidth={(l: L) => (focus ? 1.8 : FLOWING.has((l as GLink).type) ? 1.3 : 1.8)}
-            linkDirectionalParticleSpeed={(l: L) => (focus ? 0.005 : 0.0025)}
+            linkDirectionalParticleWidth={(l: L) => (focus ? 1.8 : FLOWING.has((l as GLink).type) ? 1.5 : 1.8)}
+            linkDirectionalParticleSpeed={() => (focus ? 0.006 : 0.0045)}
             linkDirectionalParticleColor={() => (focus ? GOLD : FLOW)}
             onNodeHover={(n: N | null) => setHover(n ? (n.id as string) : null)}
             onNodeClick={(n: N) => {
