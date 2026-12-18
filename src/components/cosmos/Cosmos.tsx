@@ -28,6 +28,13 @@ const ALL_KINDS = Object.keys(KIND_INFO) as NodeKind[];
 const DEFAULT_HIDDEN_LINKS: LinkType[] = ["next-verse", "spoke", "mentions", "belongs-to", "answered-in", "refers-to"];
 const BG = "#070a18";
 const GOLD = "#f2c76e";
+// The cosmos turns slowly around Śrī Kṛṣṇa, always (radians per second; about one turn in 4 minutes).
+const SPIN = 0.026;
+// Paths that always carry a slow flow of light, even with nothing selected.
+const FLOWING = new Set<LinkType>(["in-section", "part-of", "heart", "asks"]);
+const FLOW = "#b9b2ff";
+/** A point turned with the cosmos (rotation about the vertical axis). */
+const turned = ([x, y, z]: [number, number, number], a: number): [number, number, number] => [x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a)];
 
 // Label priority (lower wins a contested spot) and size by kind.
 const LABEL: Record<NodeKind, { pri: number; px: number; weight: number; gap: number }> = {
@@ -104,6 +111,7 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
   const sizeRef = useRef(size);
   sizeRef.current = size;
   const reduceMotion = useRef(false);
+  const spin = useRef({ angle: 0, speed: 0 });
   useEffect(() => {
     reduceMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }, []);
@@ -139,7 +147,7 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
     (id: string) => {
       const n = data.nodes.find((x) => x.id === id);
       if (!n || !fg.current) return;
-      const [x, y, z] = n.pos;
+      const [x, y, z] = turned(n.pos, spin.current.angle);
       const len = Math.hypot(x, y, z) || 1;
       const dist = n.kind === "verse" ? 170 : 340;
       const k = 1 + dist / len;
@@ -209,29 +217,55 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
     ring(150, 0, "#c6a66b", 0.35, 0.55);
     ring(150, 0, "#c6a66b", 1.8, 0.035);
 
-    // stars on a far shell, some warm, some cool
-    const count = 2600;
-    const pos = new Float32Array(count * 3);
-    const col = new Float32Array(count * 3);
+    // stars on a far shell, some warm, some cool, in two layers that twinkle out of step
     let seed = 7;
     const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
     const palette = [new THREE.Color("#ffffff"), new THREE.Color("#ffe3b0"), new THREE.Color("#b9c6ff")];
-    for (let i = 0; i < count; i++) {
+    const points = (count: number, size: number, place: (i: number) => [number, number, number], bright: () => number, name: string, parent: THREE.Object3D) => {
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        pos.set(place(i), i * 3);
+        const c = palette[Math.floor(rnd() * 3)];
+        const b = bright();
+        col.set([c.r * b, c.g * b, c.b * b], i * 3);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      const p = new THREE.Points(geo, new THREE.PointsMaterial({ size, map: halo(), vertexColors: true, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+      p.name = name;
+      parent.add(p);
+    };
+    const shell = (): [number, number, number] => {
       const u = rnd() * 2 - 1;
       const t = rnd() * Math.PI * 2;
       const r = 1900 + rnd() * 1700;
       const q = Math.sqrt(1 - u * u);
-      pos.set([r * q * Math.cos(t), r * u, r * q * Math.sin(t)], i * 3);
-      const c = palette[Math.floor(rnd() * 3)];
-      const b = 0.2 + rnd() * 0.45;
-      col.set([c.r * b, c.g * b, c.b * b], i * 3);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    const stars = new THREE.Points(geo, new THREE.PointsMaterial({ size: 4.5, map: halo(), vertexColors: true, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
-    stars.name = "stars";
-    sky.add(stars);
+      return [r * q * Math.cos(t), r * u, r * q * Math.sin(t)];
+    };
+    points(1300, 4.5, shell, () => 0.2 + rnd() * 0.45, "stars-a", sky);
+    points(1300, 4.5, shell, () => 0.2 + rnd() * 0.45, "stars-b", sky);
+
+    // the Milky Way: a tilted band of faint stars with soft clouds of light along it, turning slowly
+    const milky = new THREE.Group();
+    milky.name = "milky";
+    milky.rotation.set(0.38, 0, 0.28);
+    const narrowSky = sizeRef.current.w < 700;
+    points(narrowSky ? 3500 : 6000, 3.2, () => {
+      const t = rnd() * Math.PI * 2;
+      const r = 1700 + rnd() * 1200;
+      return [r * Math.cos(t), gauss() * 220, r * Math.sin(t)];
+    }, () => 0.25 + rnd() * 0.45, "milky-stars", milky);
+    const cloud = (color: string, scale: number, opacity: number, t: number, lift: number) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo(), color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      sp.scale.set(scale, scale * 0.45, 1);
+      sp.position.set(2200 * Math.cos(t), lift, 2200 * Math.sin(t));
+      milky.add(sp);
+    };
+    for (let i = 0; i < 14; i++) cloud(["#8f86ff", "#c98bd8", "#7fb2ff", "#ffd9a0"][i % 4], 1000 + rnd() * 900, 0.09 + rnd() * 0.07, (i / 14) * Math.PI * 2 + rnd() * 0.3, gauss() * 120);
+    sky.add(milky);
 
     // a soft golden aura behind Śrī Kṛṣṇa and faint nebulae far away
     const glow = (color: string, scale: number, opacity: number, at: [number, number, number]) => {
@@ -241,6 +275,8 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
       sky.add(sp);
     };
     glow("#f2b84b", 380, 0.12, [0, 0, 0]);
+    const aura = sky.children[sky.children.length - 1];
+    aura.name = "aura";
     scene.add(sky);
 
     // bloom: everything bright glows softly
@@ -258,10 +294,8 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
     if (controls) {
       controls.enableDamping = true;
       controls.dampingFactor = 0.08;
-      controls.autoRotate = !reduceMotion.current;
-      controls.autoRotateSpeed = 0.35;
-      const stop = () => (controls.autoRotate = false);
-      controls.addEventListener?.("start", stop);
+      // the cosmos itself turns (below), so the camera stays where the reader puts it
+      controls.autoRotate = false;
     }
     return () => {
       composer.removePass(bloom);
@@ -272,11 +306,51 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
     };
   }, [graph, mounted]);
 
+  // Always in motion: the cosmos turns around Śrī Kṛṣṇa like a solar system, the Milky Way and the stars drift,
+  // two layers of stars twinkle and the golden aura breathes. The turning eases to a stop while a point is
+  // pointed at or open, so it can be read, and stays still for readers who ask for reduced motion.
+  const holdRef = useRef(false);
+  holdRef.current = !!(hover || selected);
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const controls = fg.current?.controls() as any;
-    if (controls && selected) controls.autoRotate = false;
-  }, [selected]);
+    const f = fg.current;
+    if (!f || !graph || !mounted) return;
+    const scene = f.scene();
+    const sky = scene.getObjectByName("sky");
+    // the graph's own object: the scene child that holds the points and paths
+    const world = scene.children.find((o) => o !== sky && o.children.length > 100);
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      const t = now / 1000;
+      const still = reduceMotion.current;
+      const s = spin.current;
+      const target = still || holdRef.current ? 0 : SPIN;
+      s.speed += (target - s.speed) * Math.min(1, dt * (target ? 0.8 : 4));
+      s.angle += s.speed * dt;
+      if (world) world.rotation.y = s.angle;
+      if (still) return;
+      const milky = sky?.getObjectByName("milky");
+      if (milky) milky.rotateY(dt * 0.006);
+      const a = sky?.getObjectByName("stars-a") as THREE.Points | undefined;
+      const b = sky?.getObjectByName("stars-b") as THREE.Points | undefined;
+      if (a && b) {
+        a.rotation.y -= dt * 0.004;
+        b.rotation.y -= dt * 0.004;
+        (a.material as THREE.PointsMaterial).opacity = 0.7 + 0.3 * Math.sin(t * 0.9);
+        (b.material as THREE.PointsMaterial).opacity = 0.7 + 0.3 * Math.sin(t * 0.9 + Math.PI);
+      }
+      const aura = sky?.getObjectByName("aura");
+      if (aura) {
+        const k = 380 * (1 + 0.07 * Math.sin(t * 0.8));
+        aura.scale.set(k, k, 1);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [graph, mounted]);
 
   // Labels: HTML, placed every frame in screen space; a label that would touch one already placed is skipped.
   const candidates = useMemo(() => {
@@ -322,7 +396,7 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
       const max = w < 700 ? 28 : 70;
       const items: { c: (typeof candidates)[number]; x: number; y: number; z: number }[] = [];
       for (const c of candRef.current) {
-        v.set(c.pos[0], c.pos[1], c.pos[2]).project(cam);
+        v.set(...turned(c.pos, spin.current.angle)).project(cam);
         if (v.z > 1 || v.z < -1) continue;
         const x = ((v.x + 1) / 2) * w;
         const y = ((1 - v.y) / 2) * h;
@@ -457,10 +531,13 @@ export function Cosmos({ initialFocus }: { initialFocus?: string | null }) {
             }}
             linkWidth={0}
             linkOpacity={0.55}
-            linkDirectionalParticles={(l: L) => (focus && (endId(l.source) === focus || endId(l.target) === focus) ? 2 : 0)}
-            linkDirectionalParticleWidth={1.8}
-            linkDirectionalParticleSpeed={0.005}
-            linkDirectionalParticleColor={() => GOLD}
+            linkDirectionalParticles={(l: L) => {
+              if (focus) return endId(l.source) === focus || endId(l.target) === focus ? 2 : 0;
+              return FLOWING.has((l as GLink).type) && !reduceMotion.current ? 1 : 0;
+            }}
+            linkDirectionalParticleWidth={(l: L) => (focus ? 1.8 : FLOWING.has((l as GLink).type) ? 1.3 : 1.8)}
+            linkDirectionalParticleSpeed={(l: L) => (focus ? 0.005 : 0.0025)}
+            linkDirectionalParticleColor={() => (focus ? GOLD : FLOW)}
             onNodeHover={(n: N | null) => setHover(n ? (n.id as string) : null)}
             onNodeClick={(n: N) => {
               setSelected(n.id as string);
