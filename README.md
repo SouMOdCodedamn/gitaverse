@@ -2,6 +2,12 @@
 
 Bhagavad-gītā As It Is by His Divine Grace A.C. Bhaktivedanta Swami Prabhupāda, as an interactive website and app. **This is a demo** that will be proposed to the BBT.
 
+**[Open the live demo](https://soumodcodedamn.github.io/gitaverse/)** · [3D cosmos](https://soumodcodedamn.github.io/gitaverse/cosmos/) · [हिन्दी](https://soumodcodedamn.github.io/gitaverse/hi/) · [Run it yourself](#run-it)
+
+![The 3D cosmos, the lineage of verse 2.47, the verse page, and an answer built from verses](docs/demo.gif)
+
+**Built with** Next.js, React, TypeScript, Three.js and MiniSearch, exported as a static site.
+
 Text: original 1972 edition from [vedabase.cc](https://vedabase.cc/en/api/), used with permission for this demo. The text is shown exactly as the API returns it, every verse links back to its page on vedabase.cc, and use is educational and devotional only.
 
 ## Status
